@@ -109,8 +109,8 @@ function getYouTubeError(code: number): { title: string; message: string } {
 
 interface YouTubePlayerProps {
   videoState: VideoStateInfo | null
-  onPlay?: () => void
-  onPause?: () => void
+  onPlay?: (time: number) => void
+  onPause?: (time: number) => void
   onSeek?: (time: number) => void
   onRateChange?: (rate: number) => void
   onVolumeChange?: (volume: number) => void
@@ -300,10 +300,11 @@ export function YouTubePlayer({
             }
 
             // User interacted with the player directly
+            const currentTime = event.target.getCurrentTime()
             if (event.data === window.YT.PlayerState.PLAYING) {
-              onPlay?.()
+              onPlay?.(currentTime)
             } else if (event.data === window.YT.PlayerState.PAUSED) {
-              onPause?.()
+              onPause?.(currentTime)
             }
           },
           onError: (event) => {
@@ -428,7 +429,13 @@ export function YouTubePlayer({
 
     const player = playerRef.current
     const currentTime = player.getCurrentTime()
-    const targetTime = videoState.currentTime
+
+    // Calculate target time accounting for elapsed time since server update
+    let targetTime = videoState.currentTime
+    if (videoState.isPlaying && videoState.lastUpdateTs) {
+      const elapsedSinceUpdate = (Date.now() - videoState.lastUpdateTs) / 1000
+      targetTime += elapsedSinceUpdate
+    }
 
     // Only seek if difference is more than 2 seconds to avoid constant adjustments
     if (Math.abs(currentTime - targetTime) > 2) {
@@ -438,7 +445,7 @@ export function YouTubePlayer({
         isInternalAction.current = false
       }, 300)
     }
-  }, [isReady, videoState?.currentTime, videoState?.videoId])
+  }, [isReady, videoState?.currentTime, videoState?.videoId, videoState?.isPlaying, videoState?.lastUpdateTs])
 
   return (
     <div className="relative w-full h-full">

@@ -227,10 +227,10 @@ function handleAction(ws: WebSocket, msg: ActionMessage): void {
   // Update video state based on action (last-write-wins)
   switch (action) {
     case 'play':
-      updateVideoState(roomId, { isPlaying: true })
+      updateVideoState(roomId, { isPlaying: true, currentTime: msg.time })
       break
     case 'pause':
-      updateVideoState(roomId, { isPlaying: false })
+      updateVideoState(roomId, { isPlaying: false, currentTime: msg.time })
       break
     case 'seek':
       updateVideoState(roomId, { currentTime: msg.time })

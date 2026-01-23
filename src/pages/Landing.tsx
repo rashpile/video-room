@@ -42,9 +42,17 @@ export function Landing() {
     }
   }
 
+  const [copySuccess, setCopySuccess] = useState(false)
+
   async function handleCopyLink() {
     if (createdRoom) {
-      await navigator.clipboard.writeText(createdRoom.url)
+      try {
+        await navigator.clipboard.writeText(createdRoom.url)
+        setCopySuccess(true)
+        setTimeout(() => setCopySuccess(false), 2000)
+      } catch {
+        setError('Failed to copy link to clipboard')
+      }
     }
   }
 
@@ -62,9 +70,14 @@ export function Landing() {
             <div className="p-3 bg-muted rounded-md break-all text-sm">
               {createdRoom.url}
             </div>
+            {error && (
+              <div className="p-3 bg-destructive/10 text-destructive rounded-md text-sm">
+                {error}
+              </div>
+            )}
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={handleCopyLink}>
-                Copy Link
+                {copySuccess ? 'Copied!' : 'Copy Link'}
               </Button>
               <Button className="flex-1" onClick={handleJoinRoom}>
                 Join Room

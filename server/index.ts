@@ -128,8 +128,14 @@ app.get('/api/youtube/search', async (req, res) => {
     )
 
     if (!response.ok) {
-      const error = await response.json()
-      console.error('YouTube API error:', error)
+      let errorDetails = 'Unknown error'
+      try {
+        const errorJson = await response.json()
+        errorDetails = errorJson?.error?.message || JSON.stringify(errorJson)
+      } catch {
+        errorDetails = await response.text().catch(() => 'Failed to read error response')
+      }
+      console.error('YouTube API error:', errorDetails)
       res.status(response.status).json({ error: 'YouTube search failed' })
       return
     }

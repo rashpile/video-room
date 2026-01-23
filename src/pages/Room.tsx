@@ -209,12 +209,12 @@ export function Room() {
     videoInputRef.current?.blur()
   }
 
-  const handlePlayerPlay = useCallback(() => {
-    sendAction({ type: 'action', action: 'play' })
+  const handlePlayerPlay = useCallback((time: number) => {
+    sendAction({ type: 'action', action: 'play', time })
   }, [sendAction])
 
-  const handlePlayerPause = useCallback(() => {
-    sendAction({ type: 'action', action: 'pause' })
+  const handlePlayerPause = useCallback((time: number) => {
+    sendAction({ type: 'action', action: 'pause', time })
   }, [sendAction])
 
   const handlePlayerSeek = useCallback((time: number) => {

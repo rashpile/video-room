@@ -25,11 +25,13 @@ export interface RequestStateMessage {
 export interface PlayAction {
   type: 'action'
   action: 'play'
+  time: number // Current playback time when action was triggered
 }
 
 export interface PauseAction {
   type: 'action'
   action: 'pause'
+  time: number // Current playback time when action was triggered
 }
 
 export interface SeekAction {
@@ -215,7 +217,7 @@ function isValidAction(msg: Record<string, unknown>): boolean {
   switch (msg.action) {
     case 'play':
     case 'pause':
-      return true
+      return typeof msg.time === 'number' && msg.time >= 0
     case 'seek':
       return typeof msg.time === 'number' && msg.time >= 0
     case 'setRate':
@@ -232,7 +234,8 @@ function isValidAction(msg: Record<string, unknown>): boolean {
     case 'setCaptions':
       return typeof msg.enabled === 'boolean'
     case 'setVideo':
-      return typeof msg.videoId === 'string' && msg.videoId.length > 0
+      // YouTube video IDs are 11 characters: alphanumeric, hyphens, and underscores
+      return typeof msg.videoId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(msg.videoId)
     default:
       return false
   }

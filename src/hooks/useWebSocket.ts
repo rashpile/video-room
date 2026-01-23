@@ -87,10 +87,17 @@ export function useWebSocket(
             break
 
           case 'participantJoined':
-            setRoomState((prev) => ({
-              ...prev,
-              participants: [...prev.participants, msg.participant],
-            }))
+            setRoomState((prev) => {
+              // Check if participant already exists to prevent duplicates on reconnect
+              const exists = prev.participants.some(
+                (p) => p.clientId === msg.participant.clientId
+              )
+              if (exists) return prev
+              return {
+                ...prev,
+                participants: [...prev.participants, msg.participant],
+              }
+            })
             break
 
           case 'participantLeft':
