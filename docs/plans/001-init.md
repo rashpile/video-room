@@ -48,9 +48,10 @@
 - [x] Resync on join/reconnect
 
 ### Task 8: Reactions
-- [ ] Define fixed emoji set
-- [ ] Broadcast reactions via WS
-- [ ] Render reaction overlay/feed
+- [x] Define fixed emoji set
+- [x] Broadcast reactions via WS
+- [x] Render reaction overlay/feed
+- [x] Test current state with chrome devtool mcp
 
 ### Task 9: Participant list
 - [ ] Show connected users

@@ -12,6 +12,7 @@ import {
 import { getRoomInfo, validatePasscode } from '@/lib/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import { YouTubePlayer } from '@/components/YouTubePlayer'
+import { ReactionPicker, ReactionOverlay, useReactionFeed } from '@/components/Reactions'
 
 type RoomStatus = 'loading' | 'need-name' | 'need-passcode' | 'joining' | 'ready' | 'error'
 
@@ -37,12 +38,13 @@ export function Room() {
   const [videoError, setVideoError] = useState<string | null>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
 
+  const { reactions, addReaction } = useReactionFeed()
+
   const handleReaction = useCallback(
-    (_clientId: string, displayName: string, emoji: string) => {
-      console.log(`Reaction from ${displayName}: ${emoji}`)
-      // TODO: Show reaction overlay in later task
+    (clientId: string, displayName: string, emoji: string) => {
+      addReaction(clientId, displayName, emoji)
     },
-    []
+    [addReaction]
   )
 
   const {
@@ -52,8 +54,7 @@ export function Room() {
     join,
     leave,
     sendAction,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    sendReaction: _sendReaction,
+    sendReaction,
     retry,
   } = useWebSocket(handleReaction)
 
@@ -407,7 +408,7 @@ export function Room() {
             )}
           </div>
 
-          <div className="lg:col-span-1">
+          <div className="lg:col-span-1 space-y-4">
             <Card>
               <CardHeader className="py-3">
                 <CardTitle className="text-lg">
@@ -442,8 +443,22 @@ export function Room() {
                 </ul>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader className="py-3">
+                <CardTitle className="text-lg">Reactions</CardTitle>
+              </CardHeader>
+              <CardContent className="py-2">
+                <ReactionPicker
+                  onSelect={sendReaction}
+                  disabled={wsStatus !== 'connected'}
+                />
+              </CardContent>
+            </Card>
           </div>
         </div>
+
+        <ReactionOverlay reactions={reactions} />
 
         {wsError && (
           <div className="mt-4 p-3 bg-destructive/10 text-destructive rounded-lg text-sm">
