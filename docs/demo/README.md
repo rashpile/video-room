@@ -10,6 +10,10 @@ This document captures the experience of using [Ralphex](https://github.com/umpu
 
 **Configuration:** Only Chrome DevTools MCP was used for browser-based testing.
 
+### Result
+
+![Result App](result-app.png)
+
 ---
 
 ## Quickrun
@@ -224,7 +228,8 @@ fdc6317 feat: project setup with Vite, React, Express, and shadcn/ui
 |------|-------------|
 | [output-001-init.txt](output-001-init.txt) | Ralphex implementation output log |
 | [output-001-init-review.txt](output-001-init-review.txt) | Ralphex review phase output log |
-| [screenshot001.png](screenshot001.png) | Screenshot of the working application |
+| [result-app.png](result-app.png) | Final result - the working application |
+| [screenshot001.png](screenshot001.png) | Screenshot during development |
 | [Init Interviewer Prompt.md](Init%20Interviewer%20Prompt.md) | Prompt used to generate SPEC.md |
 | [Init Plan Prompt.md](Init%20Plan%20Prompt.md) | Prompt used to generate task plan |
 
