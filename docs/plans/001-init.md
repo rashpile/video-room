@@ -59,10 +59,12 @@
 - [x] Highlight host
 
 ### Task 10: YouTube search (optional)
-- [ ] Integrate YouTube Data API
-- [ ] Render search results
-- [ ] Replace current video on select
-- [ ] Hide feature if API key missing
+- [x] Integrate YouTube Data API
+- [x] Render search results
+- [x] Replace current video on select
+- [x] Hide feature if API key missing
+- [x] Test current state with chrome devtool mcp
+
 
 ### Task 11: Connection robustness
 - [ ] Auto-reconnect logic (5 retries)

@@ -99,8 +99,79 @@ app.post('/api/rooms/:roomId/validate-passcode', (req, res) => {
   res.json({ valid: true })
 })
 
+// YouTube search endpoint (only works if YOUTUBE_API_KEY is set)
+app.get('/api/youtube/search', async (req, res) => {
+  const apiKey = process.env.YOUTUBE_API_KEY
+  if (!apiKey) {
+    res.status(501).json({ error: 'YouTube search is not configured' })
+    return
+  }
+
+  const query = req.query.q as string
+  if (!query || typeof query !== 'string' || query.trim().length === 0) {
+    res.status(400).json({ error: 'Search query is required' })
+    return
+  }
+
+  try {
+    const searchParams = new URLSearchParams({
+      part: 'snippet',
+      type: 'video',
+      maxResults: '10',
+      q: query.trim(),
+      key: apiKey,
+      videoEmbeddable: 'true',
+    })
+
+    const response = await fetch(
+      `https://www.googleapis.com/youtube/v3/search?${searchParams}`
+    )
+
+    if (!response.ok) {
+      const error = await response.json()
+      console.error('YouTube API error:', error)
+      res.status(response.status).json({ error: 'YouTube search failed' })
+      return
+    }
+
+    const data = await response.json() as {
+      items: Array<{
+        id: { videoId: string }
+        snippet: {
+          title: string
+          description: string
+          channelTitle: string
+          thumbnails: {
+            default?: { url: string }
+            medium?: { url: string }
+          }
+        }
+      }>
+    }
+
+    const results = data.items.map((item) => ({
+      videoId: item.id.videoId,
+      title: item.snippet.title,
+      channelTitle: item.snippet.channelTitle,
+      thumbnail: item.snippet.thumbnails.medium?.url || item.snippet.thumbnails.default?.url || '',
+    }))
+
+    res.json({ results })
+  } catch (error) {
+    console.error('YouTube search error:', error)
+    res.status(500).json({ error: 'Failed to search YouTube' })
+  }
+})
+
+// Check if YouTube search is enabled
+app.get('/api/youtube/status', (_req, res) => {
+  const enabled = !!process.env.YOUTUBE_API_KEY
+  res.json({ enabled })
+})
+
 const PORT = process.env.PORT || 3001
 
 server.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`)
+  console.log(`YouTube search: ${process.env.YOUTUBE_API_KEY ? 'enabled' : 'disabled (set YOUTUBE_API_KEY to enable)'}`)
 })

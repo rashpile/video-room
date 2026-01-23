@@ -66,3 +66,39 @@ export async function validatePasscode(
 
   return response.json()
 }
+
+export interface YouTubeSearchResult {
+  videoId: string
+  title: string
+  channelTitle: string
+  thumbnail: string
+}
+
+export interface YouTubeSearchResponse {
+  results: YouTubeSearchResult[]
+}
+
+export interface YouTubeStatusResponse {
+  enabled: boolean
+}
+
+export async function getYouTubeStatus(): Promise<YouTubeStatusResponse> {
+  const response = await fetch(`${API_BASE}/youtube/status`)
+
+  if (!response.ok) {
+    return { enabled: false }
+  }
+
+  return response.json()
+}
+
+export async function searchYouTube(query: string): Promise<YouTubeSearchResponse> {
+  const response = await fetch(`${API_BASE}/youtube/search?q=${encodeURIComponent(query)}`)
+
+  if (!response.ok) {
+    const error = (await response.json()) as ApiError
+    throw new Error(error.error || 'Failed to search YouTube')
+  }
+
+  return response.json()
+}

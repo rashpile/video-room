@@ -13,6 +13,7 @@ import { getRoomInfo, validatePasscode } from '@/lib/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import { YouTubePlayer } from '@/components/YouTubePlayer'
 import { ReactionPicker, ReactionOverlay, useReactionFeed } from '@/components/Reactions'
+import { YouTubeSearch } from '@/components/YouTubeSearch'
 
 type RoomStatus = 'loading' | 'need-name' | 'need-passcode' | 'joining' | 'ready' | 'error'
 
@@ -190,6 +191,10 @@ export function Room() {
   const handlePlayerError = useCallback((message: string) => {
     console.error('YouTube player error:', message)
   }, [])
+
+  const handleSearchSelect = useCallback((videoId: string) => {
+    sendAction({ type: 'action', action: 'setVideo', videoId })
+  }, [sendAction])
 
   if (status === 'loading') {
     return (
@@ -455,6 +460,11 @@ export function Room() {
                 />
               </CardContent>
             </Card>
+
+            <YouTubeSearch
+              onSelectVideo={handleSearchSelect}
+              disabled={wsStatus !== 'connected'}
+            />
           </div>
         </div>
 
