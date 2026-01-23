@@ -1,0 +1,357 @@
+import { useEffect, useRef, useCallback, useState } from 'react'
+import type { VideoStateInfo } from '../../shared/ws-types'
+
+// YouTube IFrame API types
+declare global {
+  interface Window {
+    YT: typeof YT
+    onYouTubeIframeAPIReady: () => void
+  }
+}
+
+declare namespace YT {
+  const PlayerState: {
+    UNSTARTED: number
+    ENDED: number
+    PLAYING: number
+    PAUSED: number
+    BUFFERING: number
+    CUED: number
+  }
+
+  interface PlayerOptions {
+    height?: string | number
+    width?: string | number
+    videoId?: string
+    playerVars?: {
+      autoplay?: 0 | 1
+      controls?: 0 | 1
+      rel?: 0 | 1
+      modestbranding?: 0 | 1
+      enablejsapi?: 0 | 1
+      origin?: string
+      cc_load_policy?: 0 | 1
+    }
+    events?: {
+      onReady?: (event: PlayerEvent) => void
+      onStateChange?: (event: OnStateChangeEvent) => void
+      onError?: (event: OnErrorEvent) => void
+    }
+  }
+
+  interface PlayerEvent {
+    target: Player
+  }
+
+  interface OnStateChangeEvent {
+    data: number
+    target: Player
+  }
+
+  interface OnErrorEvent {
+    data: number
+    target: Player
+  }
+
+  class Player {
+    constructor(elementId: string | HTMLElement, options: PlayerOptions)
+    loadVideoById(videoId: string, startSeconds?: number): void
+    cueVideoById(videoId: string, startSeconds?: number): void
+    playVideo(): void
+    pauseVideo(): void
+    seekTo(seconds: number, allowSeekAhead?: boolean): void
+    setVolume(volume: number): void
+    getVolume(): number
+    mute(): void
+    unMute(): void
+    isMuted(): boolean
+    setPlaybackRate(rate: number): void
+    getPlaybackRate(): number
+    getCurrentTime(): number
+    getDuration(): number
+    getPlayerState(): number
+    getOption(module: string, option: string): unknown
+    setOption(module: string, option: string, value: unknown): void
+    destroy(): void
+  }
+}
+
+// Error codes from YouTube IFrame API
+const YOUTUBE_ERRORS: Record<number, string> = {
+  2: 'The video ID is invalid.',
+  5: 'This video cannot be played in an embedded player.',
+  100: 'The video was not found. It may have been removed or set to private.',
+  101: 'The owner of this video does not allow it to be played in embedded players.',
+  150: 'The owner of this video does not allow it to be played in embedded players.',
+}
+
+interface YouTubePlayerProps {
+  videoState: VideoStateInfo | null
+  onPlay?: () => void
+  onPause?: () => void
+  onError?: (message: string) => void
+}
+
+let apiLoaded = false
+let apiLoading = false
+const apiReadyCallbacks: (() => void)[] = []
+
+function loadYouTubeAPI(): Promise<void> {
+  return new Promise((resolve) => {
+    if (apiLoaded) {
+      resolve()
+      return
+    }
+
+    apiReadyCallbacks.push(resolve)
+
+    if (apiLoading) {
+      return
+    }
+
+    apiLoading = true
+
+    // Set up the callback before loading the script
+    window.onYouTubeIframeAPIReady = () => {
+      apiLoaded = true
+      apiLoading = false
+      apiReadyCallbacks.forEach((cb) => cb())
+      apiReadyCallbacks.length = 0
+    }
+
+    // Load the IFrame API script
+    const script = document.createElement('script')
+    script.src = 'https://www.youtube.com/iframe_api'
+    script.async = true
+    document.head.appendChild(script)
+  })
+}
+
+export function YouTubePlayer({
+  videoState,
+  onPlay,
+  onPause,
+  onError,
+}: YouTubePlayerProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const playerRef = useRef<YT.Player | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [isReady, setIsReady] = useState(false)
+  const isInternalAction = useRef(false)
+  const currentVideoId = useRef<string | null>(null)
+
+  const handleError = useCallback(
+    (message: string) => {
+      setError(message)
+      onError?.(message)
+    },
+    [onError]
+  )
+
+  const clearError = useCallback(() => {
+    setError(null)
+  }, [])
+
+  // Initialize YouTube player
+  useEffect(() => {
+    let mounted = true
+
+    async function initPlayer() {
+      await loadYouTubeAPI()
+      if (!mounted || !containerRef.current) return
+
+      // Create a unique ID for this player instance
+      const playerId = `yt-player-${Date.now()}`
+      const playerDiv = document.createElement('div')
+      playerDiv.id = playerId
+      containerRef.current.appendChild(playerDiv)
+
+      playerRef.current = new window.YT.Player(playerId, {
+        height: '100%',
+        width: '100%',
+        playerVars: {
+          autoplay: 0,
+          controls: 1,
+          rel: 0,
+          modestbranding: 1,
+          enablejsapi: 1,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: () => {
+            if (mounted) {
+              setIsReady(true)
+            }
+          },
+          onStateChange: (event) => {
+            if (!mounted) return
+
+            // If this state change is from our own API call, ignore it
+            if (isInternalAction.current) {
+              return
+            }
+
+            // User interacted with the player directly
+            if (event.data === window.YT.PlayerState.PLAYING) {
+              onPlay?.()
+            } else if (event.data === window.YT.PlayerState.PAUSED) {
+              onPause?.()
+            }
+          },
+          onError: (event) => {
+            if (!mounted) return
+            const errorMessage =
+              YOUTUBE_ERRORS[event.data] || 'An unknown error occurred.'
+            handleError(errorMessage)
+          },
+        },
+      })
+    }
+
+    initPlayer()
+
+    return () => {
+      mounted = false
+      if (playerRef.current) {
+        playerRef.current.destroy()
+        playerRef.current = null
+      }
+    }
+  }, [handleError, onPause, onPlay])
+
+  // Sync video state to player
+  useEffect(() => {
+    if (!isReady || !playerRef.current) return
+
+    const player = playerRef.current
+
+    // Handle video change
+    if (videoState?.videoId && videoState.videoId !== currentVideoId.current) {
+      clearError()
+      currentVideoId.current = videoState.videoId
+      isInternalAction.current = true
+      player.loadVideoById(videoState.videoId, videoState.currentTime)
+      setTimeout(() => {
+        isInternalAction.current = false
+      }, 500)
+    } else if (!videoState?.videoId && currentVideoId.current) {
+      // No video set, clear the current video
+      currentVideoId.current = null
+    }
+  }, [isReady, videoState?.videoId, videoState?.currentTime, clearError])
+
+  // Sync playback state (play/pause)
+  useEffect(() => {
+    if (!isReady || !playerRef.current || !videoState?.videoId) return
+
+    const player = playerRef.current
+    const playerState = player.getPlayerState()
+
+    isInternalAction.current = true
+
+    if (videoState.isPlaying && playerState !== window.YT.PlayerState.PLAYING) {
+      player.playVideo()
+    } else if (
+      !videoState.isPlaying &&
+      playerState === window.YT.PlayerState.PLAYING
+    ) {
+      player.pauseVideo()
+    }
+
+    setTimeout(() => {
+      isInternalAction.current = false
+    }, 300)
+  }, [isReady, videoState?.isPlaying, videoState?.videoId])
+
+  // Sync volume and mute
+  useEffect(() => {
+    if (!isReady || !playerRef.current) return
+
+    const player = playerRef.current
+
+    if (videoState?.muted !== undefined) {
+      if (videoState.muted && !player.isMuted()) {
+        player.mute()
+      } else if (!videoState.muted && player.isMuted()) {
+        player.unMute()
+      }
+    }
+
+    if (
+      videoState?.volume !== undefined &&
+      player.getVolume() !== videoState.volume
+    ) {
+      player.setVolume(videoState.volume)
+    }
+  }, [isReady, videoState?.volume, videoState?.muted])
+
+  // Sync playback rate
+  useEffect(() => {
+    if (!isReady || !playerRef.current || !videoState?.playbackRate) return
+
+    const player = playerRef.current
+    if (player.getPlaybackRate() !== videoState.playbackRate) {
+      player.setPlaybackRate(videoState.playbackRate)
+    }
+  }, [isReady, videoState?.playbackRate])
+
+  // Sync captions
+  useEffect(() => {
+    if (!isReady || !playerRef.current) return
+
+    const player = playerRef.current
+
+    // YouTube API uses 'captions' module for caption control
+    if (videoState?.captionsEnabled !== undefined) {
+      const currentCaptions = player.getOption('captions', 'track')
+      if (videoState.captionsEnabled && !currentCaptions) {
+        player.setOption('captions', 'reload', true)
+      } else if (!videoState.captionsEnabled && currentCaptions) {
+        player.setOption('captions', 'track', {})
+      }
+    }
+  }, [isReady, videoState?.captionsEnabled])
+
+  // Handle seek from sync (when server state has significantly different time)
+  useEffect(() => {
+    if (!isReady || !playerRef.current || !videoState?.videoId) return
+
+    const player = playerRef.current
+    const currentTime = player.getCurrentTime()
+    const targetTime = videoState.currentTime
+
+    // Only seek if difference is more than 2 seconds to avoid constant adjustments
+    if (Math.abs(currentTime - targetTime) > 2) {
+      isInternalAction.current = true
+      player.seekTo(targetTime, true)
+      setTimeout(() => {
+        isInternalAction.current = false
+      }, 300)
+    }
+  }, [isReady, videoState?.currentTime, videoState?.videoId])
+
+  return (
+    <div className="relative w-full h-full">
+      <div
+        ref={containerRef}
+        className="w-full h-full"
+        style={{ minHeight: '300px' }}
+      />
+      {!videoState?.videoId && !error && (
+        <div className="absolute inset-0 flex items-center justify-center bg-muted">
+          <p className="text-muted-foreground">No video selected</p>
+        </div>
+      )}
+      {error && (
+        <div className="absolute inset-0 flex items-center justify-center bg-muted">
+          <div className="text-center p-4">
+            <p className="text-destructive font-medium mb-2">
+              Video Playback Error
+            </p>
+            <p className="text-muted-foreground text-sm">{error}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

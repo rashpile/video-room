@@ -35,9 +35,9 @@
 - [x] Show host indicator in UI
 
 ### Task 6: YouTube integration
-- [ ] Integrate YouTube IFrame Player API
-- [ ] Load video by ID
-- [ ] Handle embed/playback errors
+- [x] Integrate YouTube IFrame Player API
+- [x] Load video by ID
+- [x] Handle embed/playback errors
 
 ### Task 7: Playback synchronization
 - [ ] Sync play/pause

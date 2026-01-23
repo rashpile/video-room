@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/card'
 import { getRoomInfo, validatePasscode } from '@/lib/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
+import { YouTubePlayer } from '@/components/YouTubePlayer'
 
 type RoomStatus = 'loading' | 'need-name' | 'need-passcode' | 'joining' | 'ready' | 'error'
 
@@ -32,6 +33,10 @@ export function Room() {
   const [isValidating, setIsValidating] = useState(false)
   const [validatedPasscode, setValidatedPasscode] = useState<string | null>(null)
 
+  const [videoUrl, setVideoUrl] = useState('')
+  const [videoError, setVideoError] = useState<string | null>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
+
   const handleReaction = useCallback(
     (_clientId: string, displayName: string, emoji: string) => {
       console.log(`Reaction from ${displayName}: ${emoji}`)
@@ -46,9 +51,7 @@ export function Room() {
     error: wsError,
     join,
     leave,
-    // sendAction and sendReaction will be used in later tasks
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    sendAction: _sendAction,
+    sendAction,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     sendReaction: _sendReaction,
     retry,
@@ -127,6 +130,44 @@ export function Room() {
     leave()
     navigate('/')
   }
+
+  // Extract YouTube video ID from URL
+  function extractVideoId(url: string): string | null {
+    // Handle various YouTube URL formats
+    const patterns = [
+      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/)([^&?/]+)/,
+      /^([a-zA-Z0-9_-]{11})$/, // Direct video ID
+    ]
+    for (const pattern of patterns) {
+      const match = url.match(pattern)
+      if (match) return match[1]
+    }
+    return null
+  }
+
+  function handleVideoSubmit() {
+    const videoId = extractVideoId(videoUrl.trim())
+    if (!videoId) {
+      setVideoError('Invalid YouTube URL or video ID')
+      return
+    }
+    setVideoError(null)
+    sendAction({ type: 'action', action: 'setVideo', videoId })
+    setVideoUrl('')
+    videoInputRef.current?.blur()
+  }
+
+  const handlePlayerPlay = useCallback(() => {
+    sendAction({ type: 'action', action: 'play' })
+  }, [sendAction])
+
+  const handlePlayerPause = useCallback(() => {
+    sendAction({ type: 'action', action: 'pause' })
+  }, [sendAction])
+
+  const handlePlayerError = useCallback((message: string) => {
+    console.error('YouTube player error:', message)
+  }, [])
 
   if (status === 'loading') {
     return (
@@ -277,10 +318,35 @@ export function Room() {
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className="lg:col-span-3">
-            <div className="aspect-video bg-muted rounded-lg flex items-center justify-center mb-4">
-              <p className="text-muted-foreground">
-                YouTube Player will be here (Room: {roomId})
-              </p>
+            <div className="aspect-video bg-muted rounded-lg overflow-hidden mb-4">
+              <YouTubePlayer
+                videoState={roomState.video}
+                onPlay={handlePlayerPlay}
+                onPause={handlePlayerPause}
+                onError={handlePlayerError}
+              />
+            </div>
+
+            <div className="mb-4">
+              <div className="flex gap-2">
+                <Input
+                  ref={videoInputRef}
+                  placeholder="Paste YouTube URL or video ID"
+                  value={videoUrl}
+                  onChange={(e) => {
+                    setVideoUrl(e.target.value)
+                    setVideoError(null)
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && handleVideoSubmit()}
+                  className="flex-1"
+                />
+                <Button onClick={handleVideoSubmit} disabled={!videoUrl.trim()}>
+                  Load Video
+                </Button>
+              </div>
+              {videoError && (
+                <p className="text-sm text-destructive mt-1">{videoError}</p>
+              )}
             </div>
           </div>
 
