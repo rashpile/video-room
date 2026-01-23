@@ -299,14 +299,20 @@ export function Room() {
                       className="flex items-center gap-2 text-sm"
                     >
                       <span
-                        className={`w-2 h-2 rounded-full ${
+                        className={`w-2 h-2 rounded-full flex-shrink-0 ${
                           p.clientId === roomState.clientId ? 'bg-blue-500' : 'bg-green-500'
                         }`}
                       />
-                      <span className={p.clientId === roomState.clientId ? 'font-medium' : ''}>
+                      <span className={`flex items-center gap-1.5 ${p.clientId === roomState.clientId ? 'font-medium' : ''}`}>
                         {p.name}
-                        {p.isHost && ' (Host)'}
-                        {p.clientId === roomState.clientId && ' (You)'}
+                        {p.isHost && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                            Host
+                          </span>
+                        )}
+                        {p.clientId === roomState.clientId && (
+                          <span className="text-muted-foreground text-xs">(You)</span>
+                        )}
                       </span>
                     </li>
                   ))}

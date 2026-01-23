@@ -30,9 +30,9 @@
 - [x] Implement last-write-wins arbitration
 
 ### Task 5: Host management
-- [ ] Assign host on room creation
-- [ ] Promote new host on disconnect
-- [ ] Show host indicator in UI
+- [x] Assign host on room creation
+- [x] Promote new host on disconnect
+- [x] Show host indicator in UI
 
 ### Task 6: YouTube integration
 - [ ] Integrate YouTube IFrame Player API
