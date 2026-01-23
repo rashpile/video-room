@@ -7,10 +7,10 @@
 - Manual testing via Chrome DevTools MCP
 
 ### Task 1: Project setup
-- [ ] Initialize Vite + React (TypeScript)
-- [ ] Setup Express + ws server
-- [ ] Configure Vite proxy for WebSocket
-- [ ] Setup shadcn/ui with dark theme
+- [x] Initialize Vite + React (TypeScript)
+- [x] Setup Express + ws server
+- [x] Configure Vite proxy for WebSocket
+- [x] Setup shadcn/ui with dark theme
 
 ### Task 2: Room lifecycle
 - [ ] Implement room creation endpoint
