@@ -1,0 +1,186 @@
+# Watch Together
+
+A web-based "watch together" service that allows up to 5 guests to watch YouTube videos together with synchronized playback. Users join via shareable room links, provide a display name, and can optionally be gated by a room passcode.
+
+## Features
+
+- Create rooms with optional passcode protection
+- Up to 5 concurrent participants per room
+- Synchronized YouTube playback (play/pause, seek, playback rate)
+- Volume and mute synchronization
+- Captions toggle
+- Host designation with automatic promotion on disconnect
+- Emoji reactions
+- YouTube search (when API key is configured)
+- Auto-reconnect with disconnected state UI
+- 15-minute TTL for empty rooms
+
+## Tech Stack
+
+- Frontend: Vite + React (TypeScript) with shadcn/ui
+- Backend: Express + WebSocket (ws)
+- Storage: In-memory (prototype)
+- YouTube: IFrame Player API
+
+## Setup
+
+### Prerequisites
+
+- Node.js 18+
+- npm
+
+### Installation
+
+```bash
+npm install
+```
+
+### Running the Application
+
+Start both the frontend development server and backend server:
+
+Terminal 1 - Start the backend server:
+```bash
+npm run server
+```
+
+Terminal 2 - Start the frontend development server:
+```bash
+npm run dev
+```
+
+The frontend will be available at http://localhost:5173 and will proxy API/WebSocket requests to the backend on port 3001.
+
+### Production Build
+
+```bash
+npm run build
+npm run preview
+```
+
+## Environment Variables
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `PORT` | No | `3001` | Backend server port |
+| `YOUTUBE_API_KEY` | No | - | YouTube Data API v3 key. When set, enables in-app YouTube search. When not set, search is hidden and users must provide video IDs directly. |
+
+### Setting Environment Variables
+
+Linux/macOS:
+```bash
+export YOUTUBE_API_KEY=your_api_key_here
+npm run server
+```
+
+Windows (PowerShell):
+```powershell
+$env:YOUTUBE_API_KEY="your_api_key_here"
+npm run server
+```
+
+Windows (CMD):
+```cmd
+set YOUTUBE_API_KEY=your_api_key_here
+npm run server
+```
+
+### Obtaining a YouTube API Key
+
+1. Go to the [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project or select an existing one
+3. Enable the YouTube Data API v3
+4. Create credentials (API key)
+5. Optionally restrict the key to YouTube Data API v3
+
+## Manual Test Checklist
+
+### Room Creation and Joining
+
+- [ ] Create a room without passcode from landing page
+- [ ] Create a room with passcode from landing page
+- [ ] Copy and share room link
+- [ ] Join room with display name
+- [ ] Join passcode-protected room with correct passcode
+- [ ] Join passcode-protected room with wrong passcode (should show error)
+- [ ] Try to join non-existent room (should show error)
+- [ ] Try to join full room (6th participant, should show error)
+
+### Playback Synchronization
+
+- [ ] Load a YouTube video by ID
+- [ ] Play video - verify all participants see it play
+- [ ] Pause video - verify all participants see it pause
+- [ ] Seek to different position - verify all participants seek
+- [ ] Change playback rate - verify all participants update
+- [ ] Adjust volume - verify personal volume (not synced)
+- [ ] Toggle mute - verify personal mute (not synced)
+- [ ] Toggle captions - verify captions toggle for all
+- [ ] Change video - verify all participants load new video
+
+### Participant Management
+
+- [ ] Verify participant list shows all connected users
+- [ ] Verify host indicator shows on the host
+- [ ] Disconnect host - verify new host is promoted
+- [ ] Leave room - verify participant is removed from list
+
+### Reactions
+
+- [ ] Send emoji reaction
+- [ ] Verify reaction appears for all participants
+- [ ] Verify reaction animates and fades out
+
+### Connection Robustness
+
+- [ ] Disconnect network briefly - verify auto-reconnect
+- [ ] Verify state re-syncs after reconnect
+- [ ] Disconnect network for extended period - verify disconnected UI
+- [ ] Click retry on disconnected UI - verify reconnection
+
+### YouTube Search (requires API key)
+
+- [ ] Verify search UI appears when API key is configured
+- [ ] Verify search UI is hidden when API key is not configured
+- [ ] Search for a video
+- [ ] Select search result - verify video loads for all participants
+
+### Error Handling
+
+- [ ] Try to play unembeddable video - verify error message
+- [ ] Try invalid video ID - verify error message
+
+### Room TTL
+
+- [ ] All participants leave room
+- [ ] Rejoin within 15 minutes - verify room state persists
+- [ ] Wait >15 minutes after all leave - verify room is expired
+
+## Known Limitations
+
+- Prototype/local development only
+- In-memory storage (rooms lost on server restart)
+- No user authentication
+- No chat or voice/video calls
+- No playlist/queue feature
+- Volume and mute are local (not synchronized)
+- Latency tolerance is approximately 1 second
+
+## Project Structure
+
+```
+video-room/
+├── server/           # Express + WebSocket backend
+│   ├── index.ts      # Server entry point
+│   ├── room-store.ts # In-memory room storage
+│   ├── ws-handler.ts # WebSocket message handling
+│   └── types.ts      # TypeScript types
+├── src/              # React frontend
+│   ├── components/   # UI components
+│   ├── hooks/        # Custom hooks (useWebSocket)
+│   ├── lib/          # Utilities and API client
+│   └── pages/        # Page components
+├── package.json
+├── vite.config.ts
+└── README.md
+```

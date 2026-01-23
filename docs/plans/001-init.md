@@ -78,6 +78,6 @@
 - [x] YouTube playback blocked
 
 ### Task 13: Documentation
-- [ ] README with setup steps
-- [ ] Env var documentation
-- [ ] Manual test checklist
+- [x] README with setup steps
+- [x] Env var documentation
+- [x] Manual test checklist
