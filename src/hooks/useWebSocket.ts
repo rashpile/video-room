@@ -219,13 +219,6 @@ export function useWebSocket(
     })
   }, [send])
 
-  const sendAction = useCallback(
-    (action: ClientMessage) => {
-      send(action)
-    },
-    [send]
-  )
-
   const sendReaction = useCallback(
     (emoji: string) => {
       send({ type: 'reaction', emoji })
@@ -261,7 +254,7 @@ export function useWebSocket(
     retryCount,
     join,
     leave,
-    sendAction,
+    sendAction: send,
     sendReaction,
     requestState,
     retry,

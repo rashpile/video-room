@@ -91,13 +91,6 @@ export function Room() {
 
   const { reactions, addReaction } = useReactionFeed()
 
-  const handleReaction = useCallback(
-    (clientId: string, displayName: string, emoji: string) => {
-      addReaction(clientId, displayName, emoji)
-    },
-    [addReaction]
-  )
-
   const {
     status: wsStatus,
     roomState,
@@ -108,7 +101,7 @@ export function Room() {
     sendAction,
     sendReaction,
     retry,
-  } = useWebSocket(handleReaction)
+  } = useWebSocket(addReaction)
 
   useEffect(() => {
     if (!roomId) {

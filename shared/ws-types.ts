@@ -180,7 +180,9 @@ export function isValidClientMessage(data: unknown): data is ClientMessage {
     case 'join':
       return (
         typeof msg.roomId === 'string' &&
+        msg.roomId.length > 0 &&
         typeof msg.displayName === 'string' &&
+        (msg.displayName as string).trim().length > 0 &&
         (msg.passcode === undefined ||
           msg.passcode === null ||
           typeof msg.passcode === 'string')

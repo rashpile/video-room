@@ -41,10 +41,6 @@ export function createRoom(passcode: string | null = null): RoomState {
   return state
 }
 
-export function getRoom(roomId: string): Room | undefined {
-  return rooms.get(roomId)
-}
-
 export function getRoomState(roomId: string): RoomState | undefined {
   return rooms.get(roomId)?.state
 }
@@ -114,14 +110,6 @@ export function cancelTTL(roomId: string): void {
   room.state.expiresAt = null
 }
 
-export function getMaxParticipants(): number {
-  return MAX_PARTICIPANTS
-}
-
-export function getTTLMs(): number {
-  return TTL_MS
-}
-
 export function addParticipant(
   roomId: string,
   clientId: string,
@@ -183,7 +171,7 @@ export function removeParticipant(roomId: string, clientId: string): boolean {
   return true
 }
 
-export function getNewHostId(roomId: string): string | null {
+export function getHostId(roomId: string): string | null {
   const room = rooms.get(roomId)
   if (!room) return null
   return room.state.hostClientId

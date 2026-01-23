@@ -6,8 +6,7 @@ A web-based "watch together" service that allows up to 5 guests to watch YouTube
 
 - Create rooms with optional passcode protection
 - Up to 5 concurrent participants per room
-- Synchronized YouTube playback (play/pause, seek, playback rate)
-- Volume and mute synchronization
+- Synchronized YouTube playback (play/pause, seek, playback rate, volume, mute)
 - Captions toggle
 - Host designation with automatic promotion on disconnect
 - Emoji reactions
@@ -113,8 +112,8 @@ npm run server
 - [ ] Pause video - verify all participants see it pause
 - [ ] Seek to different position - verify all participants seek
 - [ ] Change playback rate - verify all participants update
-- [ ] Adjust volume - verify personal volume (not synced)
-- [ ] Toggle mute - verify personal mute (not synced)
+- [ ] Adjust volume - verify all participants update
+- [ ] Toggle mute - verify all participants update
 - [ ] Toggle captions - verify captions toggle for all
 - [ ] Change video - verify all participants load new video
 
@@ -163,7 +162,7 @@ npm run server
 - No user authentication
 - No chat or voice/video calls
 - No playlist/queue feature
-- Volume and mute are local (not synchronized)
+- Volume and mute are synchronized across all participants
 - Latency tolerance is approximately 1 second
 
 ## Project Structure
@@ -175,6 +174,8 @@ video-room/
 │   ├── room-store.ts # In-memory room storage
 │   ├── ws-handler.ts # WebSocket message handling
 │   └── types.ts      # TypeScript types
+├── shared/           # Shared code between client and server
+│   └── ws-types.ts   # WebSocket message types and validation
 ├── src/              # React frontend
 │   ├── components/   # UI components
 │   ├── hooks/        # Custom hooks (useWebSocket)

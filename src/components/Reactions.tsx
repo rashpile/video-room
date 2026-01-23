@@ -13,11 +13,6 @@ interface ReactionFeedItem {
   timestamp: number
 }
 
-interface ReactionsProps {
-  onSendReaction: (emoji: string) => void
-  onReaction: (item: ReactionFeedItem) => void
-}
-
 // Hook to manage reaction feed with auto-removal
 export function useReactionFeed(displayDuration = 3000) {
   const [reactions, setReactions] = useState<ReactionFeedItem[]>([])
@@ -108,16 +103,6 @@ function ReactionBubble({ reaction }: { reaction: ReactionFeedItem }) {
       <span className="text-sm text-muted-foreground truncate max-w-[120px]">
         {reaction.displayName}
       </span>
-    </div>
-  )
-}
-
-// Combined reactions component (picker + feed)
-export function Reactions({ onSendReaction, onReaction: _ }: ReactionsProps) {
-  return (
-    <div className="space-y-2">
-      <p className="text-sm text-muted-foreground">Send a reaction</p>
-      <ReactionPicker onSelect={onSendReaction} />
     </div>
   )
 }

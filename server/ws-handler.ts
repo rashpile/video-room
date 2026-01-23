@@ -17,7 +17,7 @@ import {
   validatePasscode,
   addParticipant,
   removeParticipant,
-  getNewHostId,
+  getHostId,
   updateVideoState,
   getVideoState,
   getParticipants,
@@ -180,10 +180,6 @@ function handleJoin(ws: WebSocket, msg: JoinMessage): void {
   console.log(`Client ${state.clientId} joined room ${roomId} as "${displayName}"`)
 }
 
-function handleLeave(ws: WebSocket): void {
-  leaveRoom(ws)
-}
-
 function leaveRoom(ws: WebSocket): void {
   const state = clients.get(ws)
   if (!state || !state.roomId) return
@@ -211,7 +207,7 @@ function leaveRoom(ws: WebSocket): void {
 
   // If was host, notify about new host
   if (wasHost) {
-    const newHostId = getNewHostId(roomId)
+    const newHostId = getHostId(roomId)
     if (newHostId) {
       broadcastToRoom(roomId, {
         type: 'hostChanged',
@@ -336,7 +332,7 @@ export function handleMessage(ws: WebSocket, data: Buffer): void {
       handleJoin(ws, msg)
       break
     case 'leave':
-      handleLeave(ws)
+      leaveRoom(ws)
       break
     case 'requestState':
       handleRequestState(ws)
