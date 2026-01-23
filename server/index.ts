@@ -18,16 +18,7 @@ import {
 const app = express()
 const server = createServer(app)
 
-// CORS: Only allow same-origin requests in production to prevent API quota abuse
-// For local dev, allow localhost origins
-const allowedOrigins = [
-  'http://localhost:5173',
-  'http://localhost:3000',
-  'http://localhost:4173',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:3000',
-  'http://127.0.0.1:4173',
-]
+// CORS: Allow local development origins including local network access
 app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (same-origin, curl, etc.)
@@ -35,7 +26,11 @@ app.use(cors({
       callback(null, true)
       return
     }
-    if (allowedOrigins.includes(origin)) {
+    // Allow localhost and local network IPs for development
+    const url = new URL(origin)
+    const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+    const isLocalNetwork = /^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(url.hostname)
+    if (isLocalhost || isLocalNetwork) {
       callback(null, true)
     } else {
       callback(new Error('Not allowed by CORS'))
@@ -204,8 +199,9 @@ app.get('/api/youtube/status', (_req, res) => {
 })
 
 const PORT = process.env.PORT || 3001
+const HOST = process.env.HOST || '0.0.0.0'
 
-server.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`)
+server.listen(Number(PORT), HOST, () => {
+  console.log(`Server running on http://${HOST}:${PORT}`)
   console.log(`YouTube search: ${process.env.YOUTUBE_API_KEY ? 'enabled' : 'disabled (set YOUTUBE_API_KEY to enable)'}`)
 })
