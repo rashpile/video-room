@@ -13,10 +13,10 @@
 - [x] Setup shadcn/ui with dark theme
 
 ### Task 2: Room lifecycle
-- [ ] Implement room creation endpoint
-- [ ] Generate shareable room links
-- [ ] Enforce max 5 participants
-- [ ] Implement 15 min TTL cleanup
+- [x] Implement room creation endpoint
+- [x] Generate shareable room links
+- [x] Enforce max 5 participants
+- [x] Implement 15 min TTL cleanup
 
 ### Task 3: Join flow
 - [ ] Display name input
