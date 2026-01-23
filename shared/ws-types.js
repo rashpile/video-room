@@ -1,4 +1,6 @@
 // WebSocket message types shared between client and server
+// Fixed emoji set for reactions - must be validated server-side
+export const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '👏', '🎉'];
 // ============= Error Codes =============
 export const ErrorCodes = {
     ROOM_NOT_FOUND: 'ROOM_NOT_FOUND',
@@ -29,7 +31,8 @@ export function isValidClientMessage(data) {
         case 'action':
             return isValidAction(msg);
         case 'reaction':
-            return typeof msg.emoji === 'string' && msg.emoji.length > 0;
+            return typeof msg.emoji === 'string' &&
+                REACTION_EMOJIS.includes(msg.emoji);
         default:
             return false;
     }

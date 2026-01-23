@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
+import { REACTION_EMOJIS, type ReactionEmoji } from '../../shared/ws-types'
 
-// Fixed emoji set for reactions
-export const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '👏', '🎉'] as const
-export type ReactionEmoji = (typeof REACTION_EMOJIS)[number]
+export { REACTION_EMOJIS, type ReactionEmoji }
 
 interface ReactionFeedItem {
   id: string

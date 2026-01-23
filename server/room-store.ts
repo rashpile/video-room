@@ -80,7 +80,8 @@ export function validatePasscode(roomId: string, passcode: string | null): boole
 
 export function hasPasscode(roomId: string): boolean {
   const room = rooms.get(roomId)
-  return room?.state.passcode !== null && room?.state.passcode !== undefined
+  // Check for truthy passcode (handles null, undefined, and empty string)
+  return !!room?.state.passcode
 }
 
 export function startTTL(roomId: string): void {

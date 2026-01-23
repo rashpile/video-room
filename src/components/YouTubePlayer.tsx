@@ -120,16 +120,25 @@ interface YouTubePlayerProps {
 
 let apiLoaded = false
 let apiLoading = false
-const apiReadyCallbacks: (() => void)[] = []
+let apiLoadFailed = false
+const apiReadyCallbacks: ((error?: Error) => void)[] = []
 
 function loadYouTubeAPI(): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     if (apiLoaded) {
       resolve()
       return
     }
 
-    apiReadyCallbacks.push(resolve)
+    if (apiLoadFailed) {
+      reject(new Error('YouTube API failed to load'))
+      return
+    }
+
+    apiReadyCallbacks.push((error) => {
+      if (error) reject(error)
+      else resolve()
+    })
 
     if (apiLoading) {
       return
@@ -149,6 +158,13 @@ function loadYouTubeAPI(): Promise<void> {
     const script = document.createElement('script')
     script.src = 'https://www.youtube.com/iframe_api'
     script.async = true
+    script.onerror = () => {
+      apiLoading = false
+      apiLoadFailed = true
+      const error = new Error('Failed to load YouTube API')
+      apiReadyCallbacks.forEach((cb) => cb(error))
+      apiReadyCallbacks.length = 0
+    }
     document.head.appendChild(script)
   })
 }
@@ -198,7 +214,17 @@ export function YouTubePlayer({
     let lastRate = 1
 
     async function initPlayer() {
-      await loadYouTubeAPI()
+      try {
+        await loadYouTubeAPI()
+      } catch (err) {
+        if (mounted) {
+          setError({
+            title: 'API Load Error',
+            message: 'Failed to load YouTube player. Please refresh the page.',
+          })
+        }
+        return
+      }
       if (!mounted || !containerRef.current) return
 
       // Create a unique ID for this player instance

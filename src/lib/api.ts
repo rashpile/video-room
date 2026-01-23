@@ -23,8 +23,12 @@ export async function createRoom(passcode?: string): Promise<CreateRoomResponse>
   })
 
   if (!response.ok) {
-    const error = (await response.json()) as ApiError
-    throw new Error(error.error || 'Failed to create room')
+    try {
+      const error = (await response.json()) as ApiError
+      throw new Error(error.error || 'Failed to create room')
+    } catch {
+      throw new Error('Failed to create room')
+    }
   }
 
   return response.json()
@@ -34,8 +38,12 @@ export async function getRoomInfo(roomId: string): Promise<RoomInfoResponse> {
   const response = await fetch(`${API_BASE}/rooms/${roomId}`)
 
   if (!response.ok) {
-    const error = (await response.json()) as ApiError
-    throw new Error(error.error || 'Failed to get room info')
+    try {
+      const error = (await response.json()) as ApiError
+      throw new Error(error.error || 'Failed to get room info')
+    } catch {
+      throw new Error('Failed to get room info')
+    }
   }
 
   return response.json()
@@ -60,8 +68,12 @@ export async function validatePasscode(
   })
 
   if (!response.ok) {
-    const error = (await response.json()) as ApiError
-    throw new Error(error.error || 'Invalid passcode')
+    try {
+      const error = (await response.json()) as ApiError
+      throw new Error(error.error || 'Invalid passcode')
+    } catch {
+      throw new Error('Invalid passcode')
+    }
   }
 
   return response.json()
@@ -96,8 +108,12 @@ export async function searchYouTube(query: string): Promise<YouTubeSearchRespons
   const response = await fetch(`${API_BASE}/youtube/search?q=${encodeURIComponent(query)}`)
 
   if (!response.ok) {
-    const error = (await response.json()) as ApiError
-    throw new Error(error.error || 'Failed to search YouTube')
+    try {
+      const error = (await response.json()) as ApiError
+      throw new Error(error.error || 'Failed to search YouTube')
+    } catch {
+      throw new Error('Failed to search YouTube')
+    }
   }
 
   return response.json()
