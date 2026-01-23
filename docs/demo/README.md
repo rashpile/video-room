@@ -12,6 +12,40 @@ This document captures the experience of using [Ralphex](https://github.com/umpu
 
 ---
 
+## Quickrun
+
+### 1. Requirements
+
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
+- [Ralphex](https://github.com/umputun/ralphex)
+- [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) (optional, recommended for testing)
+- [Codex](https://openai.com/index/introducing-codex/) for external review (optional)
+
+### 2. Init Project
+
+```bash
+mkdir demo && cd demo
+echo "# Demo Project" > README.md
+git init -b main
+git add . && git commit -m "Initial commit"
+```
+
+### 3. Create Specification
+
+1. Generate `SPEC.md` using ChatGPT with [Init Interviewer Prompt.md](Init%20Interviewer%20Prompt.md)
+2. Generate task plan using [Init Plan Prompt.md](Init%20Plan%20Prompt.md)
+3. Save task plan to `./docs/plans/001-init.md`
+
+### 4. Run Ralphex
+
+```bash
+ralphex
+```
+
+Output: [output-001-init.txt](output-001-init.txt) | Review: [output-001-init-review.txt](output-001-init-review.txt)
+
+---
+
 ## The Ralphex Process
 
 ### Phase 1: Specification & Planning
