@@ -54,9 +54,9 @@
 - [x] Test current state with chrome devtool mcp
 
 ### Task 9: Participant list
-- [ ] Show connected users
-- [ ] Update on join/leave
-- [ ] Highlight host
+- [x] Show connected users
+- [x] Update on join/leave
+- [x] Highlight host
 
 ### Task 10: YouTube search (optional)
 - [ ] Integrate YouTube Data API
