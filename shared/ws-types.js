@@ -22,6 +22,7 @@ export function isValidClientMessage(data) {
                 msg.roomId.length > 0 &&
                 typeof msg.displayName === 'string' &&
                 msg.displayName.trim().length > 0 &&
+                msg.displayName.trim().length <= 50 &&
                 (msg.passcode === undefined ||
                     msg.passcode === null ||
                     typeof msg.passcode === 'string'));
@@ -43,7 +44,7 @@ function isValidAction(msg) {
     switch (msg.action) {
         case 'play':
         case 'pause':
-            return true;
+            return typeof msg.time === 'number' && msg.time >= 0;
         case 'seek':
             return typeof msg.time === 'number' && msg.time >= 0;
         case 'setRate':
@@ -56,7 +57,8 @@ function isValidAction(msg) {
         case 'setCaptions':
             return typeof msg.enabled === 'boolean';
         case 'setVideo':
-            return typeof msg.videoId === 'string' && msg.videoId.length > 0;
+            // YouTube video IDs are 11 characters: alphanumeric, hyphens, and underscores
+            return typeof msg.videoId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(msg.videoId);
         default:
             return false;
     }

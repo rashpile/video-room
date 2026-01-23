@@ -33,6 +33,11 @@ wss.on('connection', (ws: WebSocket) => {
   ws.on('close', () => {
     handleClose(ws)
   })
+
+  ws.on('error', (err: Error) => {
+    console.error('WebSocket error:', err.message)
+    handleClose(ws)
+  })
 })
 
 app.get('/api/health', (_req, res) => {
