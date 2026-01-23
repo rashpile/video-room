@@ -54,18 +54,33 @@ function getErrorDetails(errorType: ErrorType, errorMessage?: string): { title: 
   }
 }
 
-function classifyError(error: string): ErrorType {
-  const lowerError = error.toLowerCase()
-  if (lowerError.includes('not found') || lowerError.includes('expired') || lowerError.includes('room_not_found')) {
+function classifyErrorByCode(code: string | null): ErrorType {
+  switch (code) {
+    case 'ROOM_NOT_FOUND':
+      return 'invalid-room'
+    case 'ROOM_FULL':
+      return 'room-full'
+    case 'INVALID_PASSCODE':
+      return 'wrong-passcode'
+    case 'CONNECTION_FAILED':
+      return 'connection-failed'
+    default:
+      return 'unknown'
+  }
+}
+
+function classifyErrorByMessage(message: string): ErrorType {
+  const lowerError = message.toLowerCase()
+  if (lowerError.includes('not found') || lowerError.includes('expired')) {
     return 'invalid-room'
   }
-  if (lowerError.includes('full') || lowerError.includes('room_full')) {
+  if (lowerError.includes('full')) {
     return 'room-full'
   }
-  if (lowerError.includes('passcode') || lowerError.includes('invalid_passcode')) {
+  if (lowerError.includes('passcode')) {
     return 'wrong-passcode'
   }
-  if (lowerError.includes('connection') || lowerError.includes('connect') || lowerError.includes('failed to join')) {
+  if (lowerError.includes('connection') || lowerError.includes('connect')) {
     return 'connection-failed'
   }
   return 'unknown'
@@ -83,7 +98,6 @@ export function Room() {
   const [passcode, setPasscode] = useState('')
   const [passcodeError, setPasscodeError] = useState<string | null>(null)
   const [isValidating, setIsValidating] = useState(false)
-  const [validatedPasscode, setValidatedPasscode] = useState<string | null>(null)
 
   const [videoUrl, setVideoUrl] = useState('')
   const [videoError, setVideoError] = useState<string | null>(null)
@@ -120,7 +134,7 @@ export function Room() {
         setStatus('error')
         const errorMsg = err instanceof Error ? err.message : 'Failed to load room'
         setError(errorMsg)
-        setErrorType(classifyError(errorMsg))
+        setErrorType(classifyErrorByMessage(errorMsg))
       })
   }, [roomId])
 
@@ -131,9 +145,11 @@ export function Room() {
         setStatus('ready')
       } else if (wsStatus === 'error' || wsError) {
         setStatus('error')
-        const errorMsg = wsError || 'Failed to connect to room'
+        const errorMsg = wsError?.message || 'Failed to connect to room'
         setError(errorMsg)
-        setErrorType(classifyError(errorMsg))
+        // Use error code if available, otherwise fall back to message parsing
+        const errorTypeFromCode = wsError?.code ? classifyErrorByCode(wsError.code) : 'unknown'
+        setErrorType(errorTypeFromCode !== 'unknown' ? errorTypeFromCode : classifyErrorByMessage(errorMsg))
       }
     }
   }, [status, wsStatus, roomState.roomId, wsError])
@@ -158,7 +174,6 @@ export function Room() {
 
     try {
       await validatePasscode(roomId, passcode)
-      setValidatedPasscode(passcode)
       setStatus('joining')
       join(roomId, displayName, passcode)
     } catch (err) {
@@ -171,11 +186,12 @@ export function Room() {
   function handleRetry() {
     setError(null)
     setErrorType('unknown')
-    retry()
+    // Only call retry() - it reconnects and the WebSocket hook will auto-join
+    // using pendingJoinRef on socket open. Calling join() here would double-send.
     if (roomId) {
       setStatus('joining')
-      join(roomId, displayName, validatedPasscode || undefined)
     }
+    retry()
   }
 
   function handleLeave() {
@@ -594,8 +610,8 @@ export function Room() {
                     </Button>
                   </div>
                 )}
-                {wsError && (
-                  <p className="text-sm text-muted-foreground">{wsError}</p>
+                {wsError?.message && (
+                  <p className="text-sm text-muted-foreground">{wsError.message}</p>
                 )}
               </CardContent>
             </Card>

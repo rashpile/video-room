@@ -18,7 +18,30 @@ import {
 const app = express()
 const server = createServer(app)
 
-app.use(cors())
+// CORS: Only allow same-origin requests in production to prevent API quota abuse
+// For local dev, allow localhost origins
+const allowedOrigins = [
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://localhost:4173',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:4173',
+]
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (same-origin, curl, etc.)
+    if (!origin) {
+      callback(null, true)
+      return
+    }
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true)
+    } else {
+      callback(new Error('Not allowed by CORS'))
+    }
+  }
+}))
 app.use(express.json())
 
 const wss = new WebSocketServer({ server, path: '/ws' })

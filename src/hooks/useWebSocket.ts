@@ -20,10 +20,15 @@ interface RoomState {
   video: VideoStateInfo | null
 }
 
+interface WsError {
+  code: string | null
+  message: string
+}
+
 interface UseWebSocketReturn {
   status: ConnectionStatus
   roomState: RoomState
-  error: string | null
+  error: WsError | null
   retryCount: number
   join: (roomId: string, displayName: string, passcode?: string) => void
   leave: () => void
@@ -46,7 +51,7 @@ export function useWebSocket(
   } | null>(null)
 
   const [status, setStatus] = useState<ConnectionStatus>('disconnected')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<WsError | null>(null)
   const [retryCount, setRetryCount] = useState(0)
   const [roomState, setRoomState] = useState<RoomState>({
     clientId: null,
@@ -125,7 +130,7 @@ export function useWebSocket(
             break
 
           case 'error':
-            setError(msg.message)
+            setError({ code: msg.code, message: msg.message })
             break
         }
       } catch {
@@ -136,7 +141,9 @@ export function useWebSocket(
   )
 
   const connect = useCallback(() => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) return
+    // Guard against both OPEN and CONNECTING to prevent duplicate connections
+    if (wsRef.current?.readyState === WebSocket.OPEN ||
+        wsRef.current?.readyState === WebSocket.CONNECTING) return
 
     // Determine if this is a reconnection attempt (user was in a room)
     const isReconnecting = wasInRoomRef.current && pendingJoinRef.current !== null
@@ -174,7 +181,7 @@ export function useWebSocket(
         setTimeout(connect, RETRY_DELAY * retriesRef.current)
       } else if (retriesRef.current >= MAX_RETRIES) {
         setStatus('error')
-        setError('Connection lost after multiple attempts. Click retry to reconnect.')
+        setError({ code: 'CONNECTION_FAILED', message: 'Connection lost after multiple attempts. Click retry to reconnect.' })
         // Keep the room state so user can see what they were watching
         // but mark connection as failed
       } else {
@@ -241,6 +248,18 @@ export function useWebSocket(
     retriesRef.current = 0
     setRetryCount(0)
     setError(null)
+    // Close any existing connection before reconnecting
+    // This handles server-side errors where socket is still open
+    if (wsRef.current) {
+      // Remove event handlers to prevent the old socket's onclose from
+      // interfering with the new connection (race condition)
+      wsRef.current.onclose = null
+      wsRef.current.onerror = null
+      wsRef.current.onmessage = null
+      wsRef.current.onopen = null
+      wsRef.current.close()
+      wsRef.current = null
+    }
     connect()
   }, [connect])
 
@@ -248,6 +267,11 @@ export function useWebSocket(
   useEffect(() => {
     return () => {
       if (wsRef.current) {
+        // Remove event handlers to prevent post-unmount state updates
+        wsRef.current.onclose = null
+        wsRef.current.onerror = null
+        wsRef.current.onmessage = null
+        wsRef.current.onopen = null
         wsRef.current.close()
         wsRef.current = null
       }

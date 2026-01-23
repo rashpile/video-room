@@ -38,6 +38,9 @@ export function createRoom(passcode: string | null = null): RoomState {
 
   rooms.set(roomId, { state })
 
+  // Start TTL for newly created room (empty rooms should also expire)
+  startTTL(roomId)
+
   return state
 }
 

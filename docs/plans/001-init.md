@@ -1,6 +1,6 @@
 # Plan: Watch Together Web App
 ## Specification
-./llm.txt
+./SPEC.md
 ## Validation Commands
 - `npm run dev`
 - `npm run server`
