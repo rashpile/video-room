@@ -17,9 +17,58 @@ import { YouTubeSearch } from '@/components/YouTubeSearch'
 
 type RoomStatus = 'loading' | 'need-name' | 'need-passcode' | 'joining' | 'ready' | 'error'
 
+type ErrorType = 'invalid-room' | 'room-full' | 'wrong-passcode' | 'connection-failed' | 'unknown'
+
 interface RoomInfo {
   hasPasscode: boolean
   participantCount: number
+}
+
+function getErrorDetails(errorType: ErrorType, errorMessage?: string): { title: string; description: string } {
+  switch (errorType) {
+    case 'invalid-room':
+      return {
+        title: 'Room Not Found',
+        description: 'This room does not exist or has expired. Rooms are automatically deleted 15 minutes after the last participant leaves.',
+      }
+    case 'room-full':
+      return {
+        title: 'Room Full',
+        description: 'This room has reached its maximum capacity of 5 participants. Please try again later or create a new room.',
+      }
+    case 'wrong-passcode':
+      return {
+        title: 'Invalid Passcode',
+        description: 'The passcode you entered is incorrect. Please check and try again.',
+      }
+    case 'connection-failed':
+      return {
+        title: 'Connection Failed',
+        description: 'Unable to connect to the room server. Please check your internet connection and try again.',
+      }
+    default:
+      return {
+        title: 'Something Went Wrong',
+        description: errorMessage || 'An unexpected error occurred. Please try again.',
+      }
+  }
+}
+
+function classifyError(error: string): ErrorType {
+  const lowerError = error.toLowerCase()
+  if (lowerError.includes('not found') || lowerError.includes('expired') || lowerError.includes('room_not_found')) {
+    return 'invalid-room'
+  }
+  if (lowerError.includes('full') || lowerError.includes('room_full')) {
+    return 'room-full'
+  }
+  if (lowerError.includes('passcode') || lowerError.includes('invalid_passcode')) {
+    return 'wrong-passcode'
+  }
+  if (lowerError.includes('connection') || lowerError.includes('connect') || lowerError.includes('failed to join')) {
+    return 'connection-failed'
+  }
+  return 'unknown'
 }
 
 export function Room() {
@@ -29,6 +78,7 @@ export function Room() {
   const [status, setStatus] = useState<RoomStatus>('loading')
   const [roomInfo, setRoomInfo] = useState<RoomInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [errorType, setErrorType] = useState<ErrorType>('unknown')
   const [displayName, setDisplayName] = useState('')
   const [passcode, setPasscode] = useState('')
   const [passcodeError, setPasscodeError] = useState<string | null>(null)
@@ -64,6 +114,7 @@ export function Room() {
     if (!roomId) {
       setStatus('error')
       setError('Invalid room ID')
+      setErrorType('invalid-room')
       return
     }
 
@@ -74,7 +125,9 @@ export function Room() {
       })
       .catch((err) => {
         setStatus('error')
-        setError(err instanceof Error ? err.message : 'Failed to load room')
+        const errorMsg = err instanceof Error ? err.message : 'Failed to load room'
+        setError(errorMsg)
+        setErrorType(classifyError(errorMsg))
       })
   }, [roomId])
 
@@ -85,7 +138,9 @@ export function Room() {
         setStatus('ready')
       } else if (wsStatus === 'error' || wsError) {
         setStatus('error')
-        setError(wsError || 'Failed to connect')
+        const errorMsg = wsError || 'Failed to connect to room'
+        setError(errorMsg)
+        setErrorType(classifyError(errorMsg))
       }
     }
   }, [status, wsStatus, roomState.roomId, wsError])
@@ -122,6 +177,7 @@ export function Room() {
 
   function handleRetry() {
     setError(null)
+    setErrorType('unknown')
     retry()
     if (roomId) {
       setStatus('joining')
@@ -214,20 +270,35 @@ export function Room() {
   }
 
   if (status === 'error') {
+    const errorDetails = getErrorDetails(errorType, error || undefined)
+    const canRetry = errorType === 'connection-failed' || errorType === 'unknown'
+    const showCreateRoom = errorType === 'invalid-room' || errorType === 'room-full'
+
     return (
       <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-8">
         <Card className="w-full max-w-md">
           <CardHeader>
-            <CardTitle className="text-2xl text-destructive">Error</CardTitle>
-            <CardDescription>{error}</CardDescription>
+            <CardTitle className="text-2xl text-destructive">{errorDetails.title}</CardTitle>
+            <CardDescription className="mt-2">{errorDetails.description}</CardDescription>
           </CardHeader>
-          <CardContent className="flex gap-2">
-            <Button variant="outline" onClick={() => navigate('/')}>
-              Go Home
-            </Button>
-            {displayName && (
-              <Button onClick={handleRetry}>
-                Retry
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => navigate('/')} className="flex-1">
+                Go Home
+              </Button>
+              {canRetry && displayName && (
+                <Button onClick={handleRetry} className="flex-1">
+                  Retry
+                </Button>
+              )}
+            </div>
+            {showCreateRoom && (
+              <Button
+                variant="secondary"
+                onClick={() => navigate('/')}
+                className="w-full"
+              >
+                Create New Room
               </Button>
             )}
           </CardContent>
@@ -276,24 +347,27 @@ export function Room() {
           <CardHeader>
             <CardTitle className="text-2xl">Room Passcode</CardTitle>
             <CardDescription>
-              This room requires a passcode to join
+              This room is protected. Enter the passcode to join.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Input
-              type="password"
-              placeholder="Enter passcode"
-              value={passcode}
-              onChange={(e) => {
-                setPasscode(e.target.value)
-                setPasscodeError(null)
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && handlePasscodeSubmit()}
-              disabled={isValidating}
-            />
-            {passcodeError && (
-              <p className="text-sm text-destructive">{passcodeError}</p>
-            )}
+            <div>
+              <Input
+                type="password"
+                placeholder="Enter passcode"
+                value={passcode}
+                onChange={(e) => {
+                  setPasscode(e.target.value)
+                  setPasscodeError(null)
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && handlePasscodeSubmit()}
+                disabled={isValidating}
+                className={passcodeError ? 'border-destructive' : ''}
+              />
+              {passcodeError && (
+                <p className="text-sm text-destructive mt-2">{passcodeError}</p>
+              )}
+            </div>
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -301,6 +375,7 @@ export function Room() {
                 onClick={() => {
                   setStatus('need-name')
                   setPasscodeError(null)
+                  setPasscode('')
                 }}
                 disabled={isValidating}
               >

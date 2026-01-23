@@ -76,13 +76,35 @@ declare namespace YT {
   }
 }
 
-// Error codes from YouTube IFrame API
-const YOUTUBE_ERRORS: Record<number, string> = {
-  2: 'The video ID is invalid.',
-  5: 'This video cannot be played in an embedded player.',
-  100: 'The video was not found. It may have been removed or set to private.',
-  101: 'The owner of this video does not allow it to be played in embedded players.',
-  150: 'The owner of this video does not allow it to be played in embedded players.',
+// Error codes from YouTube IFrame API with human-readable messages
+const YOUTUBE_ERRORS: Record<number, { title: string; message: string }> = {
+  2: {
+    title: 'Invalid Video',
+    message: 'The video ID is invalid. Please check the URL and try again.',
+  },
+  5: {
+    title: 'Playback Blocked',
+    message: 'This video cannot be played in an embedded player. Try watching it directly on YouTube.',
+  },
+  100: {
+    title: 'Video Not Found',
+    message: 'The video was not found. It may have been removed or set to private.',
+  },
+  101: {
+    title: 'Embedding Disabled',
+    message: 'The video owner has disabled embedding. Try watching it directly on YouTube.',
+  },
+  150: {
+    title: 'Embedding Disabled',
+    message: 'The video owner has disabled embedding. Try watching it directly on YouTube.',
+  },
+}
+
+function getYouTubeError(code: number): { title: string; message: string } {
+  return YOUTUBE_ERRORS[code] || {
+    title: 'Playback Error',
+    message: 'An error occurred while playing the video. Please try a different video.',
+  }
 }
 
 interface YouTubePlayerProps {
@@ -131,6 +153,11 @@ function loadYouTubeAPI(): Promise<void> {
   })
 }
 
+interface ErrorState {
+  title: string
+  message: string
+}
+
 export function YouTubePlayer({
   videoState,
   onPlay,
@@ -143,7 +170,7 @@ export function YouTubePlayer({
 }: YouTubePlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<YT.Player | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ErrorState | null>(null)
   const [isReady, setIsReady] = useState(false)
   const isInternalAction = useRef(false)
   const currentVideoId = useRef<string | null>(null)
@@ -151,9 +178,10 @@ export function YouTubePlayer({
   const seekCheckInterval = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const handleError = useCallback(
-    (message: string) => {
-      setError(message)
-      onError?.(message)
+    (errorCode: number) => {
+      const errorDetails = getYouTubeError(errorCode)
+      setError(errorDetails)
+      onError?.(errorDetails.message)
     },
     [onError]
   )
@@ -254,9 +282,7 @@ export function YouTubePlayer({
           },
           onError: (event) => {
             if (!mounted) return
-            const errorMessage =
-              YOUTUBE_ERRORS[event.data] || 'An unknown error occurred.'
-            handleError(errorMessage)
+            handleError(event.data)
           },
         },
       })
@@ -402,11 +428,26 @@ export function YouTubePlayer({
       )}
       {error && (
         <div className="absolute inset-0 flex items-center justify-center bg-muted">
-          <div className="text-center p-4">
-            <p className="text-destructive font-medium mb-2">
-              Video Playback Error
+          <div className="text-center p-6 max-w-md">
+            <div className="w-12 h-12 mx-auto mb-4 rounded-full bg-destructive/10 flex items-center justify-center">
+              <svg
+                className="w-6 h-6 text-destructive"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                />
+              </svg>
+            </div>
+            <p className="text-destructive font-medium text-lg mb-2">
+              {error.title}
             </p>
-            <p className="text-muted-foreground text-sm">{error}</p>
+            <p className="text-muted-foreground text-sm">{error.message}</p>
           </div>
         </div>
       )}

@@ -72,10 +72,10 @@
 - [x] Disconnected UI state
 
 ### Task 12: Error handling
-- [ ] Invalid room
-- [ ] Wrong passcode
-- [ ] Room full
-- [ ] YouTube playback blocked
+- [x] Invalid room
+- [x] Wrong passcode
+- [x] Room full
+- [x] YouTube playback blocked
 
 ### Task 13: Documentation
 - [ ] README with setup steps
