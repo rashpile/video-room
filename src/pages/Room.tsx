@@ -9,7 +9,7 @@ import {
   CardDescription,
   CardContent,
 } from '@/components/ui/card'
-import { getRoomInfo } from '@/lib/api'
+import { getRoomInfo, validatePasscode } from '@/lib/api'
 
 type RoomStatus = 'loading' | 'need-name' | 'need-passcode' | 'ready' | 'error'
 
@@ -27,6 +27,8 @@ export function Room() {
   const [error, setError] = useState<string | null>(null)
   const [displayName, setDisplayName] = useState('')
   const [passcode, setPasscode] = useState('')
+  const [passcodeError, setPasscodeError] = useState<string | null>(null)
+  const [isValidating, setIsValidating] = useState(false)
 
   useEffect(() => {
     if (!roomId) {
@@ -56,10 +58,20 @@ export function Room() {
     }
   }
 
-  function handlePasscodeSubmit() {
-    // For now, just proceed to ready state
-    // Actual validation will happen via WebSocket join
-    setStatus('ready')
+  async function handlePasscodeSubmit() {
+    if (!roomId || !passcode) return
+
+    setPasscodeError(null)
+    setIsValidating(true)
+
+    try {
+      await validatePasscode(roomId, passcode)
+      setStatus('ready')
+    } catch (err) {
+      setPasscodeError(err instanceof Error ? err.message : 'Invalid passcode')
+    } finally {
+      setIsValidating(false)
+    }
   }
 
   if (status === 'loading') {
@@ -136,23 +148,34 @@ export function Room() {
               type="password"
               placeholder="Enter passcode"
               value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
+              onChange={(e) => {
+                setPasscode(e.target.value)
+                setPasscodeError(null)
+              }}
               onKeyDown={(e) => e.key === 'Enter' && handlePasscodeSubmit()}
+              disabled={isValidating}
             />
+            {passcodeError && (
+              <p className="text-sm text-destructive">{passcodeError}</p>
+            )}
             <div className="flex gap-2">
               <Button
                 variant="outline"
                 className="flex-1"
-                onClick={() => setStatus('need-name')}
+                onClick={() => {
+                  setStatus('need-name')
+                  setPasscodeError(null)
+                }}
+                disabled={isValidating}
               >
                 Back
               </Button>
               <Button
                 className="flex-1"
                 onClick={handlePasscodeSubmit}
-                disabled={!passcode}
+                disabled={!passcode || isValidating}
               >
-                Join
+                {isValidating ? 'Validating...' : 'Join'}
               </Button>
             </div>
           </CardContent>

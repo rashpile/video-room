@@ -7,6 +7,7 @@ import {
   getRoomState,
   canJoinRoom,
   hasPasscode,
+  validatePasscode,
 } from './room-store.js'
 
 const app = express()
@@ -71,6 +72,31 @@ app.get('/api/rooms/:roomId', (req, res) => {
     hasPasscode: hasPasscode(roomId),
     participantCount: roomState.participants.length,
   })
+})
+
+// Validate passcode for a room
+app.post('/api/rooms/:roomId/validate-passcode', (req, res) => {
+  const { roomId } = req.params
+  const { passcode } = req.body as { passcode?: string }
+
+  const roomState = getRoomState(roomId)
+  if (!roomState) {
+    res.status(404).json({ error: 'Room not found or expired' })
+    return
+  }
+
+  const joinCheck = canJoinRoom(roomId)
+  if (!joinCheck.allowed) {
+    res.status(403).json({ error: joinCheck.reason })
+    return
+  }
+
+  if (!validatePasscode(roomId, passcode || null)) {
+    res.status(401).json({ error: 'Invalid passcode' })
+    return
+  }
+
+  res.json({ valid: true })
 })
 
 const PORT = process.env.PORT || 3001

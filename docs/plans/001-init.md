@@ -19,9 +19,9 @@
 - [x] Implement 15 min TTL cleanup
 
 ### Task 3: Join flow
-- [ ] Display name input
-- [ ] Optional passcode validation
-- [ ] Error states (room full, invalid, expired)
+- [x] Display name input
+- [x] Optional passcode validation
+- [x] Error states (room full, invalid, expired)
 
 ### Task 4: WebSocket protocol
 - [ ] Define message schema
