@@ -89,6 +89,10 @@ interface YouTubePlayerProps {
   videoState: VideoStateInfo | null
   onPlay?: () => void
   onPause?: () => void
+  onSeek?: (time: number) => void
+  onRateChange?: (rate: number) => void
+  onVolumeChange?: (volume: number) => void
+  onMuteChange?: (muted: boolean) => void
   onError?: (message: string) => void
 }
 
@@ -131,6 +135,10 @@ export function YouTubePlayer({
   videoState,
   onPlay,
   onPause,
+  onSeek,
+  onRateChange,
+  onVolumeChange,
+  onMuteChange,
   onError,
 }: YouTubePlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -139,6 +147,8 @@ export function YouTubePlayer({
   const [isReady, setIsReady] = useState(false)
   const isInternalAction = useRef(false)
   const currentVideoId = useRef<string | null>(null)
+  const lastKnownTime = useRef<number>(0)
+  const seekCheckInterval = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const handleError = useCallback(
     (message: string) => {
@@ -155,6 +165,9 @@ export function YouTubePlayer({
   // Initialize YouTube player
   useEffect(() => {
     let mounted = true
+    let lastVolume = 100
+    let lastMuted = false
+    let lastRate = 1
 
     async function initPlayer() {
       await loadYouTubeAPI()
@@ -181,6 +194,47 @@ export function YouTubePlayer({
           onReady: () => {
             if (mounted) {
               setIsReady(true)
+              // Start polling for user-initiated changes
+              seekCheckInterval.current = setInterval(() => {
+                if (!playerRef.current || isInternalAction.current) return
+                const player = playerRef.current
+                const playerState = player.getPlayerState()
+
+                // Only check if video is playing or paused
+                if (playerState !== window.YT.PlayerState.PLAYING &&
+                    playerState !== window.YT.PlayerState.PAUSED) {
+                  return
+                }
+
+                // Check for seek (jump more than 1.5 seconds from expected position)
+                const currentTime = player.getCurrentTime()
+                const expectedTime = lastKnownTime.current + 0.5 // 500ms interval
+                if (Math.abs(currentTime - expectedTime) > 1.5 && Math.abs(currentTime - lastKnownTime.current) > 1.5) {
+                  onSeek?.(currentTime)
+                }
+                lastKnownTime.current = currentTime
+
+                // Check for volume changes
+                const currentVolume = player.getVolume()
+                if (currentVolume !== lastVolume) {
+                  lastVolume = currentVolume
+                  onVolumeChange?.(currentVolume)
+                }
+
+                // Check for mute changes
+                const currentMuted = player.isMuted()
+                if (currentMuted !== lastMuted) {
+                  lastMuted = currentMuted
+                  onMuteChange?.(currentMuted)
+                }
+
+                // Check for playback rate changes
+                const currentRate = player.getPlaybackRate()
+                if (currentRate !== lastRate) {
+                  lastRate = currentRate
+                  onRateChange?.(currentRate)
+                }
+              }, 500)
             }
           },
           onStateChange: (event) => {
@@ -212,12 +266,16 @@ export function YouTubePlayer({
 
     return () => {
       mounted = false
+      if (seekCheckInterval.current) {
+        clearInterval(seekCheckInterval.current)
+        seekCheckInterval.current = null
+      }
       if (playerRef.current) {
         playerRef.current.destroy()
         playerRef.current = null
       }
     }
-  }, [handleError, onPause, onPlay])
+  }, [handleError, onPause, onPlay, onSeek, onVolumeChange, onMuteChange, onRateChange])
 
   // Sync video state to player
   useEffect(() => {

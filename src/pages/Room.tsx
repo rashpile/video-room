@@ -165,6 +165,27 @@ export function Room() {
     sendAction({ type: 'action', action: 'pause' })
   }, [sendAction])
 
+  const handlePlayerSeek = useCallback((time: number) => {
+    sendAction({ type: 'action', action: 'seek', time })
+  }, [sendAction])
+
+  const handlePlayerRateChange = useCallback((rate: number) => {
+    sendAction({ type: 'action', action: 'setRate', rate })
+  }, [sendAction])
+
+  const handlePlayerVolumeChange = useCallback((volume: number) => {
+    sendAction({ type: 'action', action: 'setVolume', volume })
+  }, [sendAction])
+
+  const handlePlayerMuteChange = useCallback((muted: boolean) => {
+    sendAction({ type: 'action', action: 'setMute', muted })
+  }, [sendAction])
+
+  const handleToggleCaptions = useCallback(() => {
+    const currentEnabled = roomState.video?.captionsEnabled ?? false
+    sendAction({ type: 'action', action: 'setCaptions', enabled: !currentEnabled })
+  }, [sendAction, roomState.video?.captionsEnabled])
+
   const handlePlayerError = useCallback((message: string) => {
     console.error('YouTube player error:', message)
   }, [])
@@ -323,6 +344,10 @@ export function Room() {
                 videoState={roomState.video}
                 onPlay={handlePlayerPlay}
                 onPause={handlePlayerPause}
+                onSeek={handlePlayerSeek}
+                onRateChange={handlePlayerRateChange}
+                onVolumeChange={handlePlayerVolumeChange}
+                onMuteChange={handlePlayerMuteChange}
                 onError={handlePlayerError}
               />
             </div>
@@ -348,6 +373,38 @@ export function Room() {
                 <p className="text-sm text-destructive mt-1">{videoError}</p>
               )}
             </div>
+
+            {roomState.video?.videoId && (
+              <div className="flex items-center gap-4 p-3 bg-muted rounded-lg">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">Speed:</span>
+                  <select
+                    className="bg-background border rounded px-2 py-1 text-sm"
+                    value={roomState.video?.playbackRate ?? 1}
+                    onChange={(e) => {
+                      const rate = parseFloat(e.target.value)
+                      sendAction({ type: 'action', action: 'setRate', rate })
+                    }}
+                  >
+                    <option value={0.25}>0.25x</option>
+                    <option value={0.5}>0.5x</option>
+                    <option value={0.75}>0.75x</option>
+                    <option value={1}>Normal</option>
+                    <option value={1.25}>1.25x</option>
+                    <option value={1.5}>1.5x</option>
+                    <option value={1.75}>1.75x</option>
+                    <option value={2}>2x</option>
+                  </select>
+                </div>
+                <Button
+                  variant={roomState.video?.captionsEnabled ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={handleToggleCaptions}
+                >
+                  CC {roomState.video?.captionsEnabled ? 'On' : 'Off'}
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-1">

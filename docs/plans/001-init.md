@@ -40,12 +40,12 @@
 - [x] Handle embed/playback errors
 
 ### Task 7: Playback synchronization
-- [ ] Sync play/pause
-- [ ] Sync seek
-- [ ] Sync playback rate
-- [ ] Sync volume/mute
-- [ ] Sync captions
-- [ ] Resync on join/reconnect
+- [x] Sync play/pause
+- [x] Sync seek
+- [x] Sync playback rate
+- [x] Sync volume/mute
+- [x] Sync captions
+- [x] Resync on join/reconnect
 
 ### Task 8: Reactions
 - [ ] Define fixed emoji set
