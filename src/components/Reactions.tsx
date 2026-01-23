@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { REACTION_EMOJIS, type ReactionEmoji } from '../../shared/ws-types'
 
@@ -15,6 +15,16 @@ interface ReactionFeedItem {
 // Hook to manage reaction feed with auto-removal
 export function useReactionFeed(displayDuration = 3000) {
   const [reactions, setReactions] = useState<ReactionFeedItem[]>([])
+  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
+
+  // Cleanup timers on unmount
+  useEffect(() => {
+    const timers = timersRef.current
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer))
+      timers.clear()
+    }
+  }, [])
 
   const addReaction = useCallback(
     (clientId: string, displayName: string, emoji: string) => {
@@ -27,10 +37,12 @@ export function useReactionFeed(displayDuration = 3000) {
       }
       setReactions((prev) => [...prev, item])
 
-      // Auto-remove after display duration
-      setTimeout(() => {
+      // Auto-remove after display duration with cleanup tracking
+      const timer = setTimeout(() => {
         setReactions((prev) => prev.filter((r) => r.id !== item.id))
+        timersRef.current.delete(item.id)
       }, displayDuration)
+      timersRef.current.set(item.id, timer)
     },
     [displayDuration]
   )

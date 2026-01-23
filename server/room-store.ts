@@ -115,18 +115,21 @@ export function addParticipant(
   roomId: string,
   clientId: string,
   name: string
-): boolean {
+): { success: boolean; reason?: string } {
   const room = rooms.get(roomId)
-  if (!room) return false
+  if (!room) return { success: false, reason: 'Room not found' }
 
-  if (room.state.participants.length >= MAX_PARTICIPANTS) return false
-
-  // Check if participant already exists
+  // Check if participant already exists (allow rejoin)
   const existing = room.state.participants.find((p) => p.clientId === clientId)
   if (existing) {
     existing.name = name
     existing.lastSeen = Date.now()
-    return true
+    return { success: true }
+  }
+
+  // Atomic check: only add if under capacity
+  if (room.state.participants.length >= MAX_PARTICIPANTS) {
+    return { success: false, reason: 'Room is full (max 5 participants)' }
   }
 
   room.state.participants.push({
@@ -143,7 +146,7 @@ export function addParticipant(
   // Cancel TTL if we have participants
   cancelTTL(roomId)
 
-  return true
+  return { success: true }
 }
 
 export function removeParticipant(roomId: string, clientId: string): boolean {

@@ -319,6 +319,7 @@ export function Room() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleNameSubmit()}
+              maxLength={50}
             />
             <Button
               className="w-full"

@@ -13,7 +13,6 @@ import {
 } from '../shared/ws-types.js'
 import {
   getRoomState,
-  canJoinRoom,
   validatePasscode,
   addParticipant,
   removeParticipant,
@@ -115,13 +114,6 @@ function handleJoin(ws: WebSocket, msg: JoinMessage): void {
     return
   }
 
-  // Check if room is full
-  const joinCheck = canJoinRoom(roomId)
-  if (!joinCheck.allowed) {
-    sendError(ws, ErrorCodes.ROOM_FULL, joinCheck.reason || 'Room is full')
-    return
-  }
-
   // Validate passcode if required
   if (!validatePasscode(roomId, passcode || null)) {
     sendError(ws, ErrorCodes.INVALID_PASSCODE, 'Invalid passcode')
@@ -133,10 +125,10 @@ function handleJoin(ws: WebSocket, msg: JoinMessage): void {
     leaveRoom(ws)
   }
 
-  // Add participant to room
-  const added = addParticipant(roomId, state.clientId, displayName)
-  if (!added) {
-    sendError(ws, ErrorCodes.ROOM_FULL, 'Failed to join room')
+  // Add participant to room (atomic capacity check)
+  const result = addParticipant(roomId, state.clientId, displayName)
+  if (!result.success) {
+    sendError(ws, ErrorCodes.ROOM_FULL, result.reason || 'Failed to join room')
     return
   }
 
