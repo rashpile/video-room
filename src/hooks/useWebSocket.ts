@@ -10,7 +10,7 @@ const WS_URL = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${win
 const MAX_RETRIES = 5
 const RETRY_DELAY = 1000
 
-export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error'
+export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error'
 
 interface RoomState {
   clientId: string | null
@@ -24,6 +24,7 @@ interface UseWebSocketReturn {
   status: ConnectionStatus
   roomState: RoomState
   error: string | null
+  retryCount: number
   join: (roomId: string, displayName: string, passcode?: string) => void
   leave: () => void
   sendAction: (action: ClientMessage) => void
@@ -37,6 +38,7 @@ export function useWebSocket(
 ): UseWebSocketReturn {
   const wsRef = useRef<WebSocket | null>(null)
   const retriesRef = useRef(0)
+  const wasInRoomRef = useRef(false)
   const pendingJoinRef = useRef<{
     roomId: string
     displayName: string
@@ -45,6 +47,7 @@ export function useWebSocket(
 
   const [status, setStatus] = useState<ConnectionStatus>('disconnected')
   const [error, setError] = useState<string | null>(null)
+  const [retryCount, setRetryCount] = useState(0)
   const [roomState, setRoomState] = useState<RoomState>({
     clientId: null,
     roomId: null,
@@ -128,7 +131,9 @@ export function useWebSocket(
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return
 
-    setStatus('connecting')
+    // Determine if this is a reconnection attempt (user was in a room)
+    const isReconnecting = wasInRoomRef.current && pendingJoinRef.current !== null
+    setStatus(isReconnecting ? 'reconnecting' : 'connecting')
     setError(null)
 
     const ws = new WebSocket(WS_URL)
@@ -136,8 +141,9 @@ export function useWebSocket(
     ws.onopen = () => {
       setStatus('connected')
       retriesRef.current = 0
+      setRetryCount(0)
 
-      // If we have a pending join, send it now
+      // If we have a pending join, send it now (this re-joins the room after reconnect)
       if (pendingJoinRef.current) {
         const { roomId, displayName, passcode } = pendingJoinRef.current
         send({
@@ -154,20 +160,19 @@ export function useWebSocket(
     ws.onclose = () => {
       wsRef.current = null
 
-      if (retriesRef.current < MAX_RETRIES) {
+      if (retriesRef.current < MAX_RETRIES && pendingJoinRef.current !== null) {
         retriesRef.current++
-        setStatus('connecting')
+        setRetryCount(retriesRef.current)
+        setStatus('reconnecting')
         setTimeout(connect, RETRY_DELAY * retriesRef.current)
-      } else {
+      } else if (retriesRef.current >= MAX_RETRIES) {
         setStatus('error')
-        setError('Connection lost. Please try again.')
-        setRoomState({
-          clientId: null,
-          roomId: null,
-          isHost: false,
-          participants: [],
-          video: null,
-        })
+        setError('Connection lost after multiple attempts. Click retry to reconnect.')
+        // Keep the room state so user can see what they were watching
+        // but mark connection as failed
+      } else {
+        // No pending join (user wasn't in a room), just disconnect
+        setStatus('disconnected')
       }
     }
 
@@ -181,6 +186,7 @@ export function useWebSocket(
   const join = useCallback(
     (roomId: string, displayName: string, passcode?: string) => {
       pendingJoinRef.current = { roomId, displayName, passcode }
+      wasInRoomRef.current = true
 
       if (wsRef.current?.readyState === WebSocket.OPEN) {
         send({
@@ -201,6 +207,9 @@ export function useWebSocket(
       send({ type: 'leave' })
     }
     pendingJoinRef.current = null
+    wasInRoomRef.current = false
+    retriesRef.current = 0
+    setRetryCount(0)
     setRoomState({
       clientId: null,
       roomId: null,
@@ -230,6 +239,8 @@ export function useWebSocket(
 
   const retry = useCallback(() => {
     retriesRef.current = 0
+    setRetryCount(0)
+    setError(null)
     connect()
   }, [connect])
 
@@ -247,6 +258,7 @@ export function useWebSocket(
     status,
     roomState,
     error,
+    retryCount,
     join,
     leave,
     sendAction,

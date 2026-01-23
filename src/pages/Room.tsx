@@ -52,6 +52,7 @@ export function Room() {
     status: wsStatus,
     roomState,
     error: wsError,
+    retryCount,
     join,
     leave,
     sendAction,
@@ -320,7 +321,22 @@ export function Room() {
   }
 
   // status === 'ready' - show the actual room UI
-  const connectionIndicator = wsStatus === 'connected' ? 'Connected' : wsStatus === 'connecting' ? 'Reconnecting...' : 'Disconnected'
+  const getConnectionIndicator = () => {
+    switch (wsStatus) {
+      case 'connected':
+        return 'Connected'
+      case 'connecting':
+        return 'Connecting...'
+      case 'reconnecting':
+        return `Reconnecting... (${retryCount}/5)`
+      case 'error':
+        return 'Disconnected'
+      default:
+        return 'Disconnected'
+    }
+  }
+  const connectionIndicator = getConnectionIndicator()
+  const isDisconnected = wsStatus === 'error' || wsStatus === 'reconnecting'
 
   return (
     <div className="min-h-screen bg-background text-foreground p-4">
@@ -331,12 +347,17 @@ export function Room() {
               className={`w-2 h-2 rounded-full ${
                 wsStatus === 'connected'
                   ? 'bg-green-500'
-                  : wsStatus === 'connecting'
-                  ? 'bg-yellow-500'
+                  : wsStatus === 'reconnecting' || wsStatus === 'connecting'
+                  ? 'bg-yellow-500 animate-pulse'
                   : 'bg-red-500'
               }`}
             />
             <span className="text-sm text-muted-foreground">{connectionIndicator}</span>
+            {wsStatus === 'error' && (
+              <Button variant="outline" size="sm" onClick={retry} className="ml-2">
+                Retry
+              </Button>
+            )}
           </div>
           <Button variant="outline" size="sm" onClick={handleLeave}>
             Leave Room
@@ -470,12 +491,45 @@ export function Room() {
 
         <ReactionOverlay reactions={reactions} />
 
-        {wsError && (
-          <div className="mt-4 p-3 bg-destructive/10 text-destructive rounded-lg text-sm">
-            {wsError}
-            <Button variant="link" className="ml-2 p-0 h-auto" onClick={handleRetry}>
-              Retry
-            </Button>
+        {/* Disconnection overlay */}
+        {isDisconnected && (
+          <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
+            <Card className="w-full max-w-md mx-4">
+              <CardHeader>
+                <CardTitle className="text-xl flex items-center gap-2">
+                  <span className={`w-3 h-3 rounded-full ${wsStatus === 'reconnecting' ? 'bg-yellow-500 animate-pulse' : 'bg-red-500'}`} />
+                  {wsStatus === 'reconnecting' ? 'Reconnecting...' : 'Connection Lost'}
+                </CardTitle>
+                <CardDescription>
+                  {wsStatus === 'reconnecting'
+                    ? `Attempting to reconnect (${retryCount}/5)...`
+                    : 'Unable to connect to the server after multiple attempts.'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {wsStatus === 'reconnecting' && (
+                  <div className="w-full bg-muted rounded-full h-2">
+                    <div
+                      className="bg-yellow-500 h-2 rounded-full transition-all duration-300"
+                      style={{ width: `${(retryCount / 5) * 100}%` }}
+                    />
+                  </div>
+                )}
+                {wsStatus === 'error' && (
+                  <div className="flex gap-2">
+                    <Button onClick={retry} className="flex-1">
+                      Retry Connection
+                    </Button>
+                    <Button variant="outline" onClick={handleLeave} className="flex-1">
+                      Leave Room
+                    </Button>
+                  </div>
+                )}
+                {wsError && (
+                  <p className="text-sm text-muted-foreground">{wsError}</p>
+                )}
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>

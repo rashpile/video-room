@@ -67,9 +67,9 @@
 
 
 ### Task 11: Connection robustness
-- [ ] Auto-reconnect logic (5 retries)
-- [ ] State re-sync after reconnect
-- [ ] Disconnected UI state
+- [x] Auto-reconnect logic (5 retries)
+- [x] State re-sync after reconnect
+- [x] Disconnected UI state
 
 ### Task 12: Error handling
 - [ ] Invalid room
