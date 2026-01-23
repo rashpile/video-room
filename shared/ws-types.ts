@@ -1,0 +1,231 @@
+// WebSocket message types shared between client and server
+
+// ============= Client -> Server Messages =============
+
+export interface JoinMessage {
+  type: 'join'
+  roomId: string
+  displayName: string
+  passcode?: string | null
+}
+
+export interface LeaveMessage {
+  type: 'leave'
+}
+
+export interface RequestStateMessage {
+  type: 'requestState'
+}
+
+// Action messages for controlling playback
+export interface PlayAction {
+  type: 'action'
+  action: 'play'
+}
+
+export interface PauseAction {
+  type: 'action'
+  action: 'pause'
+}
+
+export interface SeekAction {
+  type: 'action'
+  action: 'seek'
+  time: number
+}
+
+export interface SetRateAction {
+  type: 'action'
+  action: 'setRate'
+  rate: number
+}
+
+export interface SetVolumeAction {
+  type: 'action'
+  action: 'setVolume'
+  volume: number
+}
+
+export interface SetMuteAction {
+  type: 'action'
+  action: 'setMute'
+  muted: boolean
+}
+
+export interface SetCaptionsAction {
+  type: 'action'
+  action: 'setCaptions'
+  enabled: boolean
+}
+
+export interface SetVideoAction {
+  type: 'action'
+  action: 'setVideo'
+  videoId: string
+}
+
+export type ActionMessage =
+  | PlayAction
+  | PauseAction
+  | SeekAction
+  | SetRateAction
+  | SetVolumeAction
+  | SetMuteAction
+  | SetCaptionsAction
+  | SetVideoAction
+
+export interface ReactionMessage {
+  type: 'reaction'
+  emoji: string
+}
+
+export type ClientMessage =
+  | JoinMessage
+  | LeaveMessage
+  | RequestStateMessage
+  | ActionMessage
+  | ReactionMessage
+
+// ============= Server -> Client Messages =============
+
+export interface ParticipantInfo {
+  clientId: string
+  name: string
+  isHost: boolean
+}
+
+export interface VideoStateInfo {
+  videoId: string | null
+  isPlaying: boolean
+  currentTime: number
+  playbackRate: number
+  volume: number
+  muted: boolean
+  captionsEnabled: boolean
+  lastUpdateTs: number
+}
+
+export interface JoinedMessage {
+  type: 'joined'
+  clientId: string
+  roomId: string
+  participants: ParticipantInfo[]
+  video: VideoStateInfo
+  isHost: boolean
+}
+
+export interface StateUpdateMessage {
+  type: 'stateUpdate'
+  video: VideoStateInfo
+}
+
+export interface ParticipantJoinedMessage {
+  type: 'participantJoined'
+  participant: ParticipantInfo
+}
+
+export interface ParticipantLeftMessage {
+  type: 'participantLeft'
+  clientId: string
+}
+
+export interface HostChangedMessage {
+  type: 'hostChanged'
+  hostClientId: string
+}
+
+export interface ReactionBroadcastMessage {
+  type: 'reactionBroadcast'
+  clientId: string
+  displayName: string
+  emoji: string
+}
+
+export interface ErrorMessage {
+  type: 'error'
+  code: string
+  message: string
+}
+
+export type ServerMessage =
+  | JoinedMessage
+  | StateUpdateMessage
+  | ParticipantJoinedMessage
+  | ParticipantLeftMessage
+  | HostChangedMessage
+  | ReactionBroadcastMessage
+  | ErrorMessage
+
+// ============= Error Codes =============
+
+export const ErrorCodes = {
+  ROOM_NOT_FOUND: 'ROOM_NOT_FOUND',
+  ROOM_FULL: 'ROOM_FULL',
+  INVALID_PASSCODE: 'INVALID_PASSCODE',
+  NOT_IN_ROOM: 'NOT_IN_ROOM',
+  INVALID_MESSAGE: 'INVALID_MESSAGE',
+} as const
+
+export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes]
+
+// ============= Validation Helpers =============
+
+export function isValidClientMessage(data: unknown): data is ClientMessage {
+  if (typeof data !== 'object' || data === null) return false
+  const msg = data as Record<string, unknown>
+
+  if (typeof msg.type !== 'string') return false
+
+  switch (msg.type) {
+    case 'join':
+      return (
+        typeof msg.roomId === 'string' &&
+        typeof msg.displayName === 'string' &&
+        (msg.passcode === undefined ||
+          msg.passcode === null ||
+          typeof msg.passcode === 'string')
+      )
+
+    case 'leave':
+    case 'requestState':
+      return true
+
+    case 'action':
+      return isValidAction(msg)
+
+    case 'reaction':
+      return typeof msg.emoji === 'string' && msg.emoji.length > 0
+
+    default:
+      return false
+  }
+}
+
+function isValidAction(msg: Record<string, unknown>): boolean {
+  if (typeof msg.action !== 'string') return false
+
+  switch (msg.action) {
+    case 'play':
+    case 'pause':
+      return true
+    case 'seek':
+      return typeof msg.time === 'number' && msg.time >= 0
+    case 'setRate':
+      return (
+        typeof msg.rate === 'number' &&
+        [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(msg.rate)
+      )
+    case 'setVolume':
+      return (
+        typeof msg.volume === 'number' && msg.volume >= 0 && msg.volume <= 100
+      )
+    case 'setMute':
+      return typeof msg.muted === 'boolean'
+    case 'setCaptions':
+      return typeof msg.enabled === 'boolean'
+    case 'setVideo':
+      return typeof msg.videoId === 'string' && msg.videoId.length > 0
+    default:
+      return false
+  }
+}

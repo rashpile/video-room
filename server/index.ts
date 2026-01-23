@@ -9,6 +9,11 @@ import {
   hasPasscode,
   validatePasscode,
 } from './room-store.js'
+import {
+  handleConnection,
+  handleMessage,
+  handleClose,
+} from './ws-handler.js'
 
 const app = express()
 const server = createServer(app)
@@ -19,19 +24,14 @@ app.use(express.json())
 const wss = new WebSocketServer({ server, path: '/ws' })
 
 wss.on('connection', (ws: WebSocket) => {
-  console.log('Client connected')
+  handleConnection(ws)
 
   ws.on('message', (data: Buffer) => {
-    try {
-      const message = JSON.parse(data.toString())
-      console.log('Received:', message)
-    } catch {
-      console.error('Invalid message received')
-    }
+    handleMessage(ws, data)
   })
 
   ws.on('close', () => {
-    console.log('Client disconnected')
+    handleClose(ws)
   })
 })
 

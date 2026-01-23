@@ -24,10 +24,10 @@
 - [x] Error states (room full, invalid, expired)
 
 ### Task 4: WebSocket protocol
-- [ ] Define message schema
-- [ ] Implement join/leave handling
-- [ ] Implement state broadcast
-- [ ] Implement last-write-wins arbitration
+- [x] Define message schema
+- [x] Implement join/leave handling
+- [x] Implement state broadcast
+- [x] Implement last-write-wins arbitration
 
 ### Task 5: Host management
 - [ ] Assign host on room creation

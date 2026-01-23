@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,8 +10,9 @@ import {
   CardContent,
 } from '@/components/ui/card'
 import { getRoomInfo, validatePasscode } from '@/lib/api'
+import { useWebSocket } from '@/hooks/useWebSocket'
 
-type RoomStatus = 'loading' | 'need-name' | 'need-passcode' | 'ready' | 'error'
+type RoomStatus = 'loading' | 'need-name' | 'need-passcode' | 'joining' | 'ready' | 'error'
 
 interface RoomInfo {
   hasPasscode: boolean
@@ -29,6 +30,29 @@ export function Room() {
   const [passcode, setPasscode] = useState('')
   const [passcodeError, setPasscodeError] = useState<string | null>(null)
   const [isValidating, setIsValidating] = useState(false)
+  const [validatedPasscode, setValidatedPasscode] = useState<string | null>(null)
+
+  const handleReaction = useCallback(
+    (_clientId: string, displayName: string, emoji: string) => {
+      console.log(`Reaction from ${displayName}: ${emoji}`)
+      // TODO: Show reaction overlay in later task
+    },
+    []
+  )
+
+  const {
+    status: wsStatus,
+    roomState,
+    error: wsError,
+    join,
+    leave,
+    // sendAction and sendReaction will be used in later tasks
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    sendAction: _sendAction,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    sendReaction: _sendReaction,
+    retry,
+  } = useWebSocket(handleReaction)
 
   useEffect(() => {
     if (!roomId) {
@@ -48,13 +72,27 @@ export function Room() {
       })
   }, [roomId])
 
+  // Watch WebSocket status to update room status
+  useEffect(() => {
+    if (status === 'joining') {
+      if (wsStatus === 'connected' && roomState.roomId) {
+        setStatus('ready')
+      } else if (wsStatus === 'error' || wsError) {
+        setStatus('error')
+        setError(wsError || 'Failed to connect')
+      }
+    }
+  }, [status, wsStatus, roomState.roomId, wsError])
+
   function handleNameSubmit() {
     if (!displayName.trim()) return
 
     if (roomInfo?.hasPasscode) {
       setStatus('need-passcode')
     } else {
-      setStatus('ready')
+      // No passcode needed, join directly via WebSocket
+      setStatus('joining')
+      join(roomId!, displayName)
     }
   }
 
@@ -66,7 +104,9 @@ export function Room() {
 
     try {
       await validatePasscode(roomId, passcode)
-      setStatus('ready')
+      setValidatedPasscode(passcode)
+      setStatus('joining')
+      join(roomId, displayName, passcode)
     } catch (err) {
       setPasscodeError(err instanceof Error ? err.message : 'Invalid passcode')
     } finally {
@@ -74,10 +114,32 @@ export function Room() {
     }
   }
 
+  function handleRetry() {
+    setError(null)
+    retry()
+    if (roomId) {
+      setStatus('joining')
+      join(roomId, displayName, validatedPasscode || undefined)
+    }
+  }
+
+  function handleLeave() {
+    leave()
+    navigate('/')
+  }
+
   if (status === 'loading') {
     return (
       <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
         <p>Loading room...</p>
+      </div>
+    )
+  }
+
+  if (status === 'joining') {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
+        <p>Joining room...</p>
       </div>
     )
   }
@@ -90,10 +152,15 @@ export function Room() {
             <CardTitle className="text-2xl text-destructive">Error</CardTitle>
             <CardDescription>{error}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex gap-2">
             <Button variant="outline" onClick={() => navigate('/')}>
               Go Home
             </Button>
+            {displayName && (
+              <Button onClick={handleRetry}>
+                Retry
+              </Button>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -185,19 +252,78 @@ export function Room() {
   }
 
   // status === 'ready' - show the actual room UI
+  const connectionIndicator = wsStatus === 'connected' ? 'Connected' : wsStatus === 'connecting' ? 'Reconnecting...' : 'Disconnected'
+
   return (
     <div className="min-h-screen bg-background text-foreground p-4">
       <div className="max-w-6xl mx-auto">
-        <div className="aspect-video bg-muted rounded-lg flex items-center justify-center mb-4">
-          <p className="text-muted-foreground">
-            YouTube Player will be here (Room: {roomId})
-          </p>
+        <div className="flex justify-between items-center mb-4">
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                wsStatus === 'connected'
+                  ? 'bg-green-500'
+                  : wsStatus === 'connecting'
+                  ? 'bg-yellow-500'
+                  : 'bg-red-500'
+              }`}
+            />
+            <span className="text-sm text-muted-foreground">{connectionIndicator}</span>
+          </div>
+          <Button variant="outline" size="sm" onClick={handleLeave}>
+            Leave Room
+          </Button>
         </div>
-        <div className="flex justify-between items-center">
-          <p className="text-sm text-muted-foreground">
-            Joined as: {displayName}
-          </p>
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+          <div className="lg:col-span-3">
+            <div className="aspect-video bg-muted rounded-lg flex items-center justify-center mb-4">
+              <p className="text-muted-foreground">
+                YouTube Player will be here (Room: {roomId})
+              </p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-1">
+            <Card>
+              <CardHeader className="py-3">
+                <CardTitle className="text-lg">
+                  Participants ({roomState.participants.length}/5)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="py-2">
+                <ul className="space-y-2">
+                  {roomState.participants.map((p) => (
+                    <li
+                      key={p.clientId}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          p.clientId === roomState.clientId ? 'bg-blue-500' : 'bg-green-500'
+                        }`}
+                      />
+                      <span className={p.clientId === roomState.clientId ? 'font-medium' : ''}>
+                        {p.name}
+                        {p.isHost && ' (Host)'}
+                        {p.clientId === roomState.clientId && ' (You)'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          </div>
         </div>
+
+        {wsError && (
+          <div className="mt-4 p-3 bg-destructive/10 text-destructive rounded-lg text-sm">
+            {wsError}
+            <Button variant="link" className="ml-2 p-0 h-auto" onClick={handleRetry}>
+              Retry
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   )

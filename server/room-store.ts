@@ -121,3 +121,104 @@ export function getMaxParticipants(): number {
 export function getTTLMs(): number {
   return TTL_MS
 }
+
+export function addParticipant(
+  roomId: string,
+  clientId: string,
+  name: string
+): boolean {
+  const room = rooms.get(roomId)
+  if (!room) return false
+
+  if (room.state.participants.length >= MAX_PARTICIPANTS) return false
+
+  // Check if participant already exists
+  const existing = room.state.participants.find((p) => p.clientId === clientId)
+  if (existing) {
+    existing.name = name
+    existing.lastSeen = Date.now()
+    return true
+  }
+
+  room.state.participants.push({
+    clientId,
+    name,
+    lastSeen: Date.now(),
+  })
+
+  // If this is the first participant, make them the host
+  if (room.state.participants.length === 1) {
+    room.state.hostClientId = clientId
+  }
+
+  // Cancel TTL if we have participants
+  cancelTTL(roomId)
+
+  return true
+}
+
+export function removeParticipant(roomId: string, clientId: string): boolean {
+  const room = rooms.get(roomId)
+  if (!room) return false
+
+  const idx = room.state.participants.findIndex((p) => p.clientId === clientId)
+  if (idx === -1) return false
+
+  room.state.participants.splice(idx, 1)
+
+  // If we removed the host, promote another participant
+  if (room.state.hostClientId === clientId) {
+    if (room.state.participants.length > 0) {
+      room.state.hostClientId = room.state.participants[0].clientId
+    } else {
+      room.state.hostClientId = null
+    }
+  }
+
+  // If no participants left, start TTL
+  if (room.state.participants.length === 0) {
+    startTTL(roomId)
+  }
+
+  return true
+}
+
+export function getNewHostId(roomId: string): string | null {
+  const room = rooms.get(roomId)
+  if (!room) return null
+  return room.state.hostClientId
+}
+
+export function updateVideoState(
+  roomId: string,
+  updates: Partial<{
+    videoId: string | null
+    isPlaying: boolean
+    currentTime: number
+    playbackRate: number
+    volume: number
+    muted: boolean
+    captionsEnabled: boolean
+  }>
+): boolean {
+  const room = rooms.get(roomId)
+  if (!room) return false
+
+  Object.assign(room.state.video, updates, { lastUpdateTs: Date.now() })
+  return true
+}
+
+export function getVideoState(roomId: string) {
+  const room = rooms.get(roomId)
+  return room?.state.video
+}
+
+export function getParticipants(roomId: string) {
+  const room = rooms.get(roomId)
+  return room?.state.participants || []
+}
+
+export function isHost(roomId: string, clientId: string): boolean {
+  const room = rooms.get(roomId)
+  return room?.state.hostClientId === clientId
+}
