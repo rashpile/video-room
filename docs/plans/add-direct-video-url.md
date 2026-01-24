@@ -24,9 +24,9 @@
 
 ## 4. Video Player Wrapper
 
-- [ ] 4.1 Create `src/components/VideoPlayer.tsx` that switches between YouTube and Direct players
-- [ ] 4.2 Pass through all callbacks to the active player
-- [ ] 4.3 Handle "no video" state
+- [x] 4.1 Create `src/components/VideoPlayer.tsx` that switches between YouTube and Direct players
+- [x] 4.2 Pass through all callbacks to the active player
+- [x] 4.3 Handle "no video" state
 
 ## 5. Room Page Integration
 
