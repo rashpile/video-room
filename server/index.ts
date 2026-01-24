@@ -2,6 +2,11 @@ import express from 'express'
 import { createServer } from 'http'
 import { WebSocketServer, WebSocket } from 'ws'
 import cors from 'cors'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 import {
   createRoom,
   getRoomState,
@@ -26,11 +31,12 @@ app.use(cors({
       callback(null, true)
       return
     }
-    // Allow localhost and local network IPs for development
+    // Allow localhost, local network IPs, and custom dev hosts
     const url = new URL(origin)
     const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
     const isLocalNetwork = /^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(url.hostname)
-    if (isLocalhost || isLocalNetwork) {
+    const isAllowedHost = url.hostname === 'mac.rashpile.net'
+    if (isLocalhost || isLocalNetwork || isAllowedHost) {
       callback(null, true)
     } else {
       callback(new Error('Not allowed by CORS'))
@@ -197,6 +203,20 @@ app.get('/api/youtube/status', (_req, res) => {
   const enabled = !!process.env.YOUTUBE_API_KEY
   res.json({ enabled })
 })
+
+// Serve static files in production
+if (process.env.NODE_ENV === 'production') {
+  const distPath = path.join(__dirname, '..', 'dist')
+
+  // Serve static assets
+  app.use(express.static(distPath))
+
+  // SPA fallback - serve index.html for all non-API routes
+  // Express 5 requires named parameters for wildcards
+  app.get('/{*path}', (_req, res) => {
+    res.sendFile(path.join(distPath, 'index.html'))
+  })
+}
 
 const PORT = process.env.PORT || 3001
 const HOST = process.env.HOST || '0.0.0.0'

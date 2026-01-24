@@ -12,6 +12,7 @@ export default defineConfig({
   },
   server: {
     host: true,
+    allowedHosts: ['mac.rashpile.net'],
     proxy: {
       '/api': {
         target: 'http://localhost:3001',

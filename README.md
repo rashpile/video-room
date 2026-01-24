@@ -57,6 +57,90 @@ npm run build
 npm run preview
 ```
 
+## Docker Deployment
+
+### Using Docker Compose (Recommended)
+
+The easiest way to run the application in production:
+
+```bash
+# Build and start the container
+docker compose up -d
+
+# With YouTube API key
+YOUTUBE_API_KEY=your_api_key docker compose up -d
+
+# View logs
+docker compose logs -f
+
+# Stop the container
+docker compose down
+```
+
+The application will be available at http://localhost:3001
+
+### Using Docker Directly
+
+Build and run the container manually:
+
+```bash
+# Build the image
+docker build -t video-room .
+
+# Run the container
+docker run -d \
+  --name video-room \
+  -p 3001:3001 \
+  -e YOUTUBE_API_KEY=your_api_key \
+  video-room
+
+# Stop and remove
+docker stop video-room && docker rm video-room
+```
+
+### Using Pre-built Image from GitHub Container Registry
+
+Pull and run the pre-built image without building locally:
+
+```bash
+# Pull the latest image
+docker pull ghcr.io/rashpile/video-room:latest
+
+# Run the container
+docker run -d \
+  --name video-room \
+  -p 3001:3001 \
+  -e YOUTUBE_API_KEY=your_api_key \
+  ghcr.io/rashpile/video-room:latest
+```
+
+Or use with docker-compose by creating a `docker-compose.yml`:
+
+```yaml
+services:
+  app:
+    image: ghcr.io/rashpile/video-room:latest
+    ports:
+      - "3001:3001"
+    environment:
+      - YOUTUBE_API_KEY=${YOUTUBE_API_KEY}
+    restart: unless-stopped
+```
+
+Available image tags:
+- `latest` - Latest build from main branch
+- `main` - Same as latest
+- `v1.0.0` - Specific version (when tagged)
+- `<sha>` - Specific commit SHA
+
+### Docker Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORT` | `3001` | Server port (also update the port mapping) |
+| `YOUTUBE_API_KEY` | - | YouTube Data API v3 key for search |
+| `NODE_ENV` | `production` | Environment mode |
+
 ## Environment Variables
 
 | Variable | Required | Default | Description |
@@ -169,18 +253,21 @@ npm run server
 
 ```
 video-room/
-├── server/           # Express + WebSocket backend
-│   ├── index.ts      # Server entry point
-│   ├── room-store.ts # In-memory room storage
-│   ├── ws-handler.ts # WebSocket message handling
-│   └── types.ts      # TypeScript types
-├── shared/           # Shared code between client and server
-│   └── ws-types.ts   # WebSocket message types and validation
-├── src/              # React frontend
-│   ├── components/   # UI components
-│   ├── hooks/        # Custom hooks (useWebSocket)
-│   ├── lib/          # Utilities and API client
-│   └── pages/        # Page components
+├── server/              # Express + WebSocket backend
+│   ├── index.ts         # Server entry point
+│   ├── room-store.ts    # In-memory room storage
+│   ├── ws-handler.ts    # WebSocket message handling
+│   └── types.ts         # TypeScript types
+├── shared/              # Shared code between client and server
+│   └── ws-types.ts      # WebSocket message types and validation
+├── src/                 # React frontend
+│   ├── components/      # UI components
+│   ├── hooks/           # Custom hooks (useWebSocket)
+│   ├── lib/             # Utilities and API client
+│   └── pages/           # Page components
+├── Dockerfile           # Multi-stage Docker build
+├── docker-compose.yml   # Docker orchestration
+├── .dockerignore        # Docker build exclusions
 ├── package.json
 ├── vite.config.ts
 └── README.md
