@@ -1,10 +1,10 @@
 # See specification here openspec/changes/add-direct-video-url
 ## 1. Shared Types & Protocol
 
-- [ ] 1.1 Extend `VideoStateInfo` in `shared/ws-types.ts` with `videoUrl` and `videoType` fields
-- [ ] 1.2 Add `SetVideoUrlAction` type to `ActionMessage` union
-- [ ] 1.3 Add URL validation in `isValidAction()` for `setVideoUrl` action
-- [ ] 1.4 Export helper to detect video type from user input
+- [x] 1.1 Extend `VideoStateInfo` in `shared/ws-types.ts` with `videoUrl` and `videoType` fields
+- [x] 1.2 Add `SetVideoUrlAction` type to `ActionMessage` union
+- [x] 1.3 Add URL validation in `isValidAction()` for `setVideoUrl` action
+- [x] 1.4 Export helper to detect video type from user input
 
 ## 2. Server Updates
 
