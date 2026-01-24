@@ -1,4 +1,5 @@
 // Video type detection utilities for client-side use
+// Note: This duplicates logic from shared/ws-types.ts for client build compatibility
 
 export interface VideoDetectionResult {
   type: 'youtube' | 'direct' | 'invalid'

@@ -233,9 +233,11 @@ export function DirectVideoPlayer({
       video.pause()
     }
 
-    setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       isInternalAction.current = false
     }, 100)
+
+    return () => clearTimeout(timeoutId)
   }, [videoState?.isPlaying, videoState?.videoUrl])
 
   // Sync volume and mute from server
@@ -256,9 +258,11 @@ export function DirectVideoPlayer({
       }
     }
 
-    setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       isInternalAction.current = false
     }, 100)
+
+    return () => clearTimeout(timeoutId)
   }, [videoState?.volume, videoState?.muted])
 
   // Sync playback rate from server
@@ -272,9 +276,11 @@ export function DirectVideoPlayer({
       video.playbackRate = videoState.playbackRate
     }
 
-    setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       isInternalAction.current = false
     }, 100)
+
+    return () => clearTimeout(timeoutId)
   }, [videoState?.playbackRate])
 
   // Handle seek from sync (when server state has significantly different time)
@@ -290,12 +296,17 @@ export function DirectVideoPlayer({
     }
 
     // Only seek if difference is more than 2 seconds to avoid constant adjustments
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
     if (Math.abs(video.currentTime - targetTime) > 2) {
       isInternalAction.current = true
       video.currentTime = targetTime
-      setTimeout(() => {
+      timeoutId = setTimeout(() => {
         isInternalAction.current = false
       }, 100)
+    }
+
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId)
     }
   }, [videoState?.currentTime, videoState?.videoUrl, videoState?.isPlaying, videoState?.lastUpdateTs])
 
@@ -306,15 +317,7 @@ export function DirectVideoPlayer({
         className="w-full h-full"
         controls
         playsInline
-        crossOrigin="anonymous"
       />
-
-      {/* No video selected state */}
-      {!videoState?.videoUrl && !error && (
-        <div className="absolute inset-0 flex items-center justify-center bg-muted">
-          <p className="text-muted-foreground">No video selected</p>
-        </div>
-      )}
 
       {/* Loading state */}
       {isLoading && videoState?.videoUrl && !error && (

@@ -1,10 +1,12 @@
+import type { VideoType } from '../shared/ws-types'
+
 export interface Participant {
   clientId: string
   name: string
   lastSeen: number
 }
 
-export type VideoType = 'youtube' | 'direct' | null
+export type { VideoType }
 
 export interface VideoState {
   videoId: string | null
