@@ -14,6 +14,7 @@ import {
   hasPasscode,
   validatePasscode,
 } from './room-store.js'
+import { detectVideoType } from '../shared/ws-types.js'
 import {
   handleConnection,
   handleMessage,
@@ -84,6 +85,15 @@ app.post('/api/rooms', (req, res) => {
   if (videoUrl !== undefined && (typeof videoUrl !== 'string' || videoUrl.length > 2048)) {
     res.status(400).json({ error: 'Invalid video URL' })
     return
+  }
+
+  // Pre-validate video URL format before creating room to avoid orphaned rooms
+  if (videoUrl) {
+    const detection = detectVideoType(videoUrl)
+    if (detection.type === 'invalid') {
+      res.status(400).json({ error: 'Invalid video URL format' })
+      return
+    }
   }
 
   const roomState = createRoom({
