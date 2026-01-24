@@ -30,10 +30,10 @@
 
 ## 5. Room Page Integration
 
-- [ ] 5.1 Update `Room.tsx` to use the new `VideoPlayer` wrapper
-- [ ] 5.2 Modify `extractVideoId()` to return video type detection result
-- [ ] 5.3 Update `handleVideoSubmit()` to dispatch correct action based on video type
-- [ ] 5.4 Update input placeholder to indicate both YouTube and direct URLs are supported
+- [x] 5.1 Update `Room.tsx` to use the new `VideoPlayer` wrapper
+- [x] 5.2 Modify `extractVideoId()` to return video type detection result
+- [x] 5.3 Update `handleVideoSubmit()` to dispatch correct action based on video type
+- [x] 5.4 Update input placeholder to indicate both YouTube and direct URLs are supported
 
 ## 6. Manual Testing
 
