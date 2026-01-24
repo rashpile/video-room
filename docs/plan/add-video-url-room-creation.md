@@ -32,5 +32,5 @@ Create a new `/watch` route that reads the video URL from query params, creates 
 
 Extend the frontend API client to support passing video URL when creating a room.
 
-- [ ] Update `createRoom` function in `src/lib/api.ts` to accept optional `videoUrl` parameter
-- [ ] Update request body to include `videoUrl` when provided
+- [x] Update `createRoom` function in `src/lib/api.ts` to accept optional `videoUrl` parameter
+- [x] Update request body to include `videoUrl` when provided
