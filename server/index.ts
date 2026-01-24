@@ -23,7 +23,9 @@ import {
 const app = express()
 const server = createServer(app)
 
-// CORS: Allow local development origins including local network access
+// CORS: Allow local development origins and configured hosts
+const allowedHosts = (process.env.ALLOWED_HOSTS || '').split(',').map(h => h.trim()).filter(Boolean)
+
 app.use(cors({
   origin: (origin, callback) => {
     // Allow requests with no origin (same-origin, curl, etc.)
@@ -31,11 +33,11 @@ app.use(cors({
       callback(null, true)
       return
     }
-    // Allow localhost, local network IPs, and custom dev hosts
+    // Allow localhost, local network IPs, and configured hosts
     const url = new URL(origin)
     const isLocalhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
     const isLocalNetwork = /^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(url.hostname)
-    const isAllowedHost = url.hostname === 'mac.rashpile.net'
+    const isAllowedHost = allowedHosts.includes(url.hostname)
     if (isLocalhost || isLocalNetwork || isAllowedHost) {
       callback(null, true)
     } else {
