@@ -34,7 +34,10 @@ export function Watch() {
     createRoom(passcode || undefined, videoUrl)
       .then((result) => {
         if (!cancelled) {
-          navigate(`/room/${result.roomId}`, { replace: true })
+          const roomUrl = passcode
+            ? `/room/${result.roomId}?passcode=${encodeURIComponent(passcode)}`
+            : `/room/${result.roomId}`
+          navigate(roomUrl, { replace: true })
         }
       })
       .catch((err) => {

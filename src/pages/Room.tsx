@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -90,6 +90,8 @@ function classifyErrorByMessage(message: string): ErrorType {
 export function Room() {
   const { roomId } = useParams<{ roomId: string }>()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const passcodeFromUrl = searchParams.get('passcode')
 
   const [status, setStatus] = useState<RoomStatus>('loading')
   const [roomInfo, setRoomInfo] = useState<RoomInfo | null>(null)
@@ -155,11 +157,23 @@ export function Room() {
     }
   }, [status, wsStatus, roomState.roomId, wsError])
 
-  function handleNameSubmit() {
+  async function handleNameSubmit() {
     if (!displayName.trim()) return
 
     if (roomInfo?.hasPasscode) {
-      setStatus('need-passcode')
+      // If passcode was provided via URL, try to use it directly
+      if (passcodeFromUrl) {
+        try {
+          await validatePasscode(roomId!, passcodeFromUrl)
+          setStatus('joining')
+          join(roomId!, displayName, passcodeFromUrl)
+        } catch {
+          // URL passcode was invalid, show passcode form
+          setStatus('need-passcode')
+        }
+      } else {
+        setStatus('need-passcode')
+      }
     } else {
       // No passcode needed, join directly via WebSocket
       setStatus('joining')
