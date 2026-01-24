@@ -11,9 +11,10 @@ import {
 } from '@/components/ui/card'
 import { getRoomInfo, validatePasscode } from '@/lib/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
-import { YouTubePlayer } from '@/components/YouTubePlayer'
+import { VideoPlayer } from '@/components/VideoPlayer'
 import { ReactionPicker, ReactionOverlay, useReactionFeed } from '@/components/Reactions'
 import { YouTubeSearch } from '@/components/YouTubeSearch'
+import { detectVideoType } from '@/lib/videoUtils'
 
 type RoomStatus = 'loading' | 'need-name' | 'need-passcode' | 'joining' | 'ready' | 'error'
 
@@ -199,28 +200,18 @@ export function Room() {
     navigate('/')
   }
 
-  // Extract YouTube video ID from URL
-  function extractVideoId(url: string): string | null {
-    // Handle various YouTube URL formats
-    const patterns = [
-      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/v\/)([^&?/]+)/,
-      /^([a-zA-Z0-9_-]{11})$/, // Direct video ID
-    ]
-    for (const pattern of patterns) {
-      const match = url.match(pattern)
-      if (match) return match[1]
-    }
-    return null
-  }
-
   function handleVideoSubmit() {
-    const videoId = extractVideoId(videoUrl.trim())
-    if (!videoId) {
-      setVideoError('Invalid YouTube URL or video ID')
+    const result = detectVideoType(videoUrl.trim())
+    if (result.type === 'invalid') {
+      setVideoError('Invalid URL. Enter a YouTube URL, video ID, or direct video URL (.mp4, .webm, etc.)')
       return
     }
     setVideoError(null)
-    sendAction({ type: 'action', action: 'setVideo', videoId })
+    if (result.type === 'youtube' && result.videoId) {
+      sendAction({ type: 'action', action: 'setVideo', videoId: result.videoId })
+    } else if (result.type === 'direct' && result.videoUrl) {
+      sendAction({ type: 'action', action: 'setVideoUrl', url: result.videoUrl })
+    }
     setVideoUrl('')
     videoInputRef.current?.blur()
   }
@@ -452,7 +443,7 @@ export function Room() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className="lg:col-span-3">
             <div className="aspect-video bg-muted rounded-lg overflow-hidden mb-4">
-              <YouTubePlayer
+              <VideoPlayer
                 videoState={roomState.video}
                 onPlay={handlePlayerPlay}
                 onPause={handlePlayerPause}
@@ -468,7 +459,7 @@ export function Room() {
               <div className="flex gap-2">
                 <Input
                   ref={videoInputRef}
-                  placeholder="Paste YouTube URL or video ID"
+                  placeholder="Paste YouTube URL, video ID, or direct video URL"
                   value={videoUrl}
                   onChange={(e) => {
                     setVideoUrl(e.target.value)
@@ -486,7 +477,7 @@ export function Room() {
               )}
             </div>
 
-            {roomState.video?.videoId && (
+            {(roomState.video?.videoId || roomState.video?.videoUrl) && (
               <div className="flex items-center gap-4 p-3 bg-muted rounded-lg">
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-muted-foreground">Speed:</span>
@@ -508,13 +499,15 @@ export function Room() {
                     <option value={2}>2x</option>
                   </select>
                 </div>
-                <Button
-                  variant={roomState.video?.captionsEnabled ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={handleToggleCaptions}
-                >
-                  CC {roomState.video?.captionsEnabled ? 'On' : 'Off'}
-                </Button>
+                {roomState.video?.videoType === 'youtube' && (
+                  <Button
+                    variant={roomState.video?.captionsEnabled ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={handleToggleCaptions}
+                  >
+                    CC {roomState.video?.captionsEnabled ? 'On' : 'Off'}
+                  </Button>
+                )}
               </div>
             )}
           </div>

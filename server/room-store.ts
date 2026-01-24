@@ -13,6 +13,8 @@ function generateRoomId(): string {
 function createDefaultVideoState(): VideoState {
   return {
     videoId: null,
+    videoUrl: null,
+    videoType: null,
     isPlaying: false,
     currentTime: 0,
     playbackRate: 1,
@@ -186,15 +188,7 @@ export function getHostId(roomId: string): string | null {
 
 export function updateVideoState(
   roomId: string,
-  updates: Partial<{
-    videoId: string | null
-    isPlaying: boolean
-    currentTime: number
-    playbackRate: number
-    volume: number
-    muted: boolean
-    captionsEnabled: boolean
-  }>
+  updates: Partial<Omit<VideoState, 'lastUpdateTs'>>
 ): boolean {
   const room = rooms.get(roomId)
   if (!room) return false
