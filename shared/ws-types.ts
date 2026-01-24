@@ -271,6 +271,23 @@ export interface VideoDetectionResult {
 }
 
 /**
+ * Checks if a hostname belongs to YouTube.
+ */
+function isYouTubeHost(hostname: string): boolean {
+  const lowerHost = hostname.toLowerCase()
+  return (
+    lowerHost === 'youtube.com' ||
+    lowerHost === 'www.youtube.com' ||
+    lowerHost === 'm.youtube.com' ||
+    lowerHost === 'youtu.be' ||
+    lowerHost === 'www.youtu.be' ||
+    lowerHost === 'youtube-nocookie.com' ||
+    lowerHost === 'www.youtube-nocookie.com' ||
+    lowerHost === 'music.youtube.com'
+  )
+}
+
+/**
  * Detects video type from user input.
  * Handles YouTube URLs, YouTube video IDs, and direct video URLs.
  */
@@ -295,6 +312,11 @@ export function detectVideoType(input: string): VideoDetectionResult {
   try {
     const url = new URL(trimmed)
     if (url.protocol === 'http:' || url.protocol === 'https:') {
+      // Reject YouTube URLs that didn't match valid video patterns above
+      // This prevents malformed YouTube URLs from being treated as direct videos
+      if (isYouTubeHost(url.hostname)) {
+        return { type: 'invalid' }
+      }
       return { type: 'direct', videoUrl: trimmed }
     }
   } catch {
@@ -309,7 +331,7 @@ export function detectVideoType(input: string): VideoDetectionResult {
  * Returns null if the URL is not a YouTube URL.
  */
 function extractYouTubeVideoId(input: string): string | null {
-  // youtube.com/watch?v=VIDEO_ID
+  // youtube.com/watch?v=VIDEO_ID (also matches music.youtube.com)
   const watchMatch = input.match(/youtube\.com\/watch\?.*v=([a-zA-Z0-9_-]{11})/)
   if (watchMatch) return watchMatch[1]
 
@@ -320,6 +342,10 @@ function extractYouTubeVideoId(input: string): string | null {
   // youtube.com/embed/VIDEO_ID
   const embedMatch = input.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/)
   if (embedMatch) return embedMatch[1]
+
+  // youtube-nocookie.com/embed/VIDEO_ID (privacy-enhanced mode)
+  const nocookieMatch = input.match(/youtube-nocookie\.com\/embed\/([a-zA-Z0-9_-]{11})/)
+  if (nocookieMatch) return nocookieMatch[1]
 
   // youtube.com/v/VIDEO_ID
   const vMatch = input.match(/youtube\.com\/v\/([a-zA-Z0-9_-]{11})/)

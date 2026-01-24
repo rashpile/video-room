@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
+import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -87,11 +87,36 @@ function classifyErrorByMessage(message: string): ErrorType {
   return 'unknown'
 }
 
+interface LocationState {
+  passcode?: string
+}
+
 export function Room() {
   const { roomId } = useParams<{ roomId: string }>()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const location = useLocation()
+  // Read passcode from location state (preferred, avoids Referer leaks) or URL (legacy/shared links)
+  const locationState = location.state as LocationState | null
   const passcodeFromUrl = searchParams.get('passcode')
+  // Memoize the initial passcode to persist it across URL scrubbing re-renders
+  // Re-compute when roomId changes to avoid using stale passcode from a previous room
+  const initialPasscode = useMemo(
+    () => locationState?.passcode ?? passcodeFromUrl,
+    // Re-compute when roomId changes; ignore passcodeFromUrl/locationState changes
+    // since those are handled by the URL scrubbing effect
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [roomId]
+  )
+
+  // Scrub passcode from URL to prevent Referer header leaks
+  useEffect(() => {
+    if (passcodeFromUrl) {
+      const newParams = new URLSearchParams(searchParams)
+      newParams.delete('passcode')
+      setSearchParams(newParams, { replace: true })
+    }
+  }, [passcodeFromUrl, searchParams, setSearchParams])
 
   const [status, setStatus] = useState<RoomStatus>('loading')
   const [roomInfo, setRoomInfo] = useState<RoomInfo | null>(null)
@@ -161,15 +186,16 @@ export function Room() {
     if (!displayName.trim()) return
 
     if (roomInfo?.hasPasscode) {
-      // If passcode was provided via URL, try to use it directly
-      if (passcodeFromUrl) {
+      // If passcode was provided via state/URL, try to use it directly
+      if (initialPasscode) {
         try {
-          await validatePasscode(roomId!, passcodeFromUrl)
+          await validatePasscode(roomId!, initialPasscode)
           setStatus('joining')
-          join(roomId!, displayName, passcodeFromUrl)
-        } catch {
-          // URL passcode was invalid, show passcode form
+          join(roomId!, displayName, initialPasscode)
+        } catch (err) {
+          // Passcode from state/URL was invalid, show passcode form with error
           setStatus('need-passcode')
+          setPasscodeError(err instanceof Error ? err.message : 'The passcode in the link is invalid')
         }
       } else {
         setStatus('need-passcode')

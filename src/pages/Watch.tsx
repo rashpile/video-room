@@ -34,10 +34,11 @@ export function Watch() {
     createRoom(passcode || undefined, videoUrl)
       .then((result) => {
         if (!cancelled) {
-          const roomUrl = passcode
-            ? `/room/${result.roomId}?passcode=${encodeURIComponent(passcode)}`
-            : `/room/${result.roomId}`
-          navigate(roomUrl, { replace: true })
+          // Pass passcode via state to avoid leaking in Referer headers
+          navigate(`/room/${result.roomId}`, {
+            replace: true,
+            state: passcode ? { passcode } : undefined,
+          })
         }
       })
       .catch((err) => {
