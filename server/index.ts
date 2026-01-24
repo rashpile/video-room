@@ -74,14 +74,32 @@ app.get('/api/health', (_req, res) => {
 app.post('/api/rooms', (req, res) => {
   const { passcode, videoUrl } = req.body as { passcode?: string; videoUrl?: string }
 
+  // Validate passcode if provided
+  if (passcode !== undefined && (typeof passcode !== 'string' || passcode.length > 128)) {
+    res.status(400).json({ error: 'Invalid passcode' })
+    return
+  }
+
+  // Validate videoUrl if provided
+  if (videoUrl !== undefined && (typeof videoUrl !== 'string' || videoUrl.length > 2048)) {
+    res.status(400).json({ error: 'Invalid video URL' })
+    return
+  }
+
   const roomState = createRoom({
     passcode: passcode || null,
     initialVideoUrl: videoUrl || null,
   })
 
+  // Check if video was actually loaded when videoUrl was provided
+  const videoLoaded = videoUrl
+    ? roomState.video.videoId !== null || roomState.video.videoUrl !== null
+    : null
+
   res.status(201).json({
     roomId: roomState.roomId,
     hasPasscode: !!roomState.passcode,
+    videoLoaded,
   })
 })
 

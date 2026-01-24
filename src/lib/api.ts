@@ -3,6 +3,7 @@ const API_BASE = '/api'
 export interface CreateRoomResponse {
   roomId: string
   hasPasscode: boolean
+  videoLoaded: boolean | null
 }
 
 export interface RoomInfoResponse {
