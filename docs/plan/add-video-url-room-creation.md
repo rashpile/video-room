@@ -20,13 +20,13 @@ Update the room creation API to accept an optional video URL/ID parameter that p
 
 Create a new `/watch` route that reads the video URL from query params, creates a room via API, and redirects to it.
 
-- [ ] Create `src/pages/Watch.tsx` component
-- [ ] Read `v` query parameter for video URL and `passcode` for optional room protection
-- [ ] If `v` parameter missing, redirect to landing page
-- [ ] Call `createRoom` API with video URL and optional passcode
-- [ ] On success, redirect to `/room/:roomId`
-- [ ] On error (invalid URL), display error message with option to go to landing page
-- [ ] Add `/watch` route to `src/App.tsx`
+- [x] Create `src/pages/Watch.tsx` component
+- [x] Read `v` query parameter for video URL and `passcode` for optional room protection
+- [x] If `v` parameter missing, redirect to landing page
+- [x] Call `createRoom` API with video URL and optional passcode
+- [x] On success, redirect to `/room/:roomId`
+- [x] On error (invalid URL), display error message with option to go to landing page
+- [x] Add `/watch` route to `src/App.tsx`
 
 ### Task 3: Update API client for video URL room creation
 

@@ -15,11 +15,11 @@ export interface ApiError {
   error: string
 }
 
-export async function createRoom(passcode?: string): Promise<CreateRoomResponse> {
+export async function createRoom(passcode?: string, videoUrl?: string): Promise<CreateRoomResponse> {
   const response = await fetch(`${API_BASE}/rooms`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ passcode }),
+    body: JSON.stringify({ passcode, videoUrl }),
   })
 
   if (!response.ok) {
