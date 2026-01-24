@@ -37,12 +37,12 @@
 
 ## 6. Manual Testing
 
-- [ ] 6.1 Test YouTube video loading still works
-- [ ] 6.2 Test direct MP4 URL loading
-- [ ] 6.3 Test direct WebM URL loading
-- [ ] 6.4 Test play/pause sync across 2 participants with direct video
-- [ ] 6.5 Test seek sync across 2 participants with direct video
-- [ ] 6.6 Test switching from YouTube to direct video
-- [ ] 6.7 Test switching from direct video to YouTube
-- [ ] 6.8 Test CORS error handling (use a blocked URL)
-- [ ] 6.9 Test invalid URL error handling
+- [x] 6.1 Test YouTube video loading still works
+- [x] 6.2 Test direct MP4 URL loading
+- [x] 6.3 Test direct WebM URL loading
+- [x] 6.4 Test play/pause sync across 2 participants with direct video
+- [x] 6.5 Test seek sync across 2 participants with direct video
+- [x] 6.6 Test switching from YouTube to direct video
+- [x] 6.7 Test switching from direct video to YouTube
+- [x] 6.8 Test CORS error handling (use a blocked URL)
+- [x] 6.9 Test invalid URL error handling
