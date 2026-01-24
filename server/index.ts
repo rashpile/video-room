@@ -72,9 +72,12 @@ app.get('/api/health', (_req, res) => {
 
 // Create a new room
 app.post('/api/rooms', (req, res) => {
-  const { passcode } = req.body as { passcode?: string }
+  const { passcode, videoUrl } = req.body as { passcode?: string; videoUrl?: string }
 
-  const roomState = createRoom(passcode || null)
+  const roomState = createRoom({
+    passcode: passcode || null,
+    initialVideoUrl: videoUrl || null,
+  })
 
   res.status(201).json({
     roomId: roomState.roomId,

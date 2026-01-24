@@ -10,11 +10,11 @@ Enable external systems to open videos directly in watch-together mode via URL q
 
 Update the room creation API to accept an optional video URL/ID parameter that pre-loads the video when the room is created.
 
-- [ ] Extend `createRoom` in `server/room-store.ts` to accept optional `initialVideoUrl` parameter
-- [ ] Use `detectVideoType` from `shared/ws-types.ts` to determine if it's YouTube or direct URL
-- [ ] Set initial video state (videoId/videoUrl/videoType) based on detected type
-- [ ] Update `POST /api/rooms` endpoint in `server/index.ts` to accept `videoUrl` in request body
-- [ ] Update `CreateRoomResponse` type in `src/lib/api.ts` if needed
+- [x] Extend `createRoom` in `server/room-store.ts` to accept optional `initialVideoUrl` parameter
+- [x] Use `detectVideoType` from `shared/ws-types.ts` to determine if it's YouTube or direct URL
+- [x] Set initial video state (videoId/videoUrl/videoType) based on detected type
+- [x] Update `POST /api/rooms` endpoint in `server/index.ts` to accept `videoUrl` in request body
+- [x] Update `CreateRoomResponse` type in `src/lib/api.ts` if needed
 
 ### Task 2: Create Watch page with auto-room-creation flow
 
