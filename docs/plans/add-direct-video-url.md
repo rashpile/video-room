@@ -8,9 +8,9 @@
 
 ## 2. Server Updates
 
-- [ ] 2.1 Update `server/types.ts` with new video state fields
-- [ ] 2.2 Handle `setVideoUrl` action in `server/ws-handler.ts`
-- [ ] 2.3 Clear `videoId` when setting `videoUrl` and vice versa
+- [x] 2.1 Update `server/types.ts` with new video state fields
+- [x] 2.2 Handle `setVideoUrl` action in `server/ws-handler.ts`
+- [x] 2.3 Clear `videoId` when setting `videoUrl` and vice versa
 
 ## 3. Direct Video Player Component
 

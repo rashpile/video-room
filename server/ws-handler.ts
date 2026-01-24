@@ -80,6 +80,8 @@ function getVideoStateInfo(roomId: string): VideoStateInfo {
   if (!video) {
     return {
       videoId: null,
+      videoUrl: null,
+      videoType: null,
       isPlaying: false,
       currentTime: 0,
       playbackRate: 1,
@@ -91,6 +93,8 @@ function getVideoStateInfo(roomId: string): VideoStateInfo {
   }
   return {
     videoId: video.videoId,
+    videoUrl: video.videoUrl,
+    videoType: video.videoType,
     isPlaying: video.isPlaying,
     currentTime: video.currentTime,
     playbackRate: video.playbackRate,
@@ -248,8 +252,21 @@ function handleAction(ws: WebSocket, msg: ActionMessage): void {
       updateVideoState(roomId, { captionsEnabled: msg.enabled })
       break
     case 'setVideo':
+      // Clear direct URL when setting YouTube video (mutual exclusion)
       updateVideoState(roomId, {
         videoId: msg.videoId,
+        videoUrl: null,
+        videoType: 'youtube',
+        isPlaying: false,
+        currentTime: 0,
+      })
+      break
+    case 'setVideoUrl':
+      // Clear YouTube video when setting direct URL (mutual exclusion)
+      updateVideoState(roomId, {
+        videoId: null,
+        videoUrl: msg.url,
+        videoType: 'direct',
         isPlaying: false,
         currentTime: 0,
       })

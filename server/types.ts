@@ -4,8 +4,12 @@ export interface Participant {
   lastSeen: number
 }
 
+export type VideoType = 'youtube' | 'direct' | null
+
 export interface VideoState {
   videoId: string | null
+  videoUrl: string | null
+  videoType: VideoType
   isPlaying: boolean
   currentTime: number
   playbackRate: number
