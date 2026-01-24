@@ -248,8 +248,9 @@ function isValidAction(msg: Record<string, unknown>): boolean {
       // YouTube video IDs are 11 characters: alphanumeric, hyphens, and underscores
       return typeof msg.videoId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(msg.videoId)
     case 'setVideoUrl':
-      // Validate URL format - must be http or https
+      // Validate URL format - must be http or https, with reasonable length limit
       if (typeof msg.url !== 'string') return false
+      if (msg.url.length > 2048) return false // Prevent excessively long URLs
       try {
         const url = new URL(msg.url)
         return url.protocol === 'http:' || url.protocol === 'https:'

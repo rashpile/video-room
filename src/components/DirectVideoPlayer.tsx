@@ -75,7 +75,8 @@ export function DirectVideoPlayer({
   const videoRef = useRef<HTMLVideoElement>(null)
   const [error, setError] = useState<ErrorState | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const isInternalAction = useRef(false)
+  // Use a counter instead of boolean to handle overlapping internal actions
+  const internalActionCount = useRef(0)
   const currentVideoUrl = useRef<string | null>(null)
   const lastKnownTime = useRef<number>(0)
 
@@ -130,17 +131,17 @@ export function DirectVideoPlayer({
     if (!video) return
 
     const handlePlay = () => {
-      if (isInternalAction.current) return
+      if (internalActionCount.current > 0) return
       onPlay?.(video.currentTime)
     }
 
     const handlePause = () => {
-      if (isInternalAction.current) return
+      if (internalActionCount.current > 0) return
       onPause?.(video.currentTime)
     }
 
     const handleSeeking = () => {
-      if (isInternalAction.current) return
+      if (internalActionCount.current > 0) return
       // Check if this is a user-initiated seek (significant jump from last known time)
       const timeDiff = Math.abs(video.currentTime - lastKnownTime.current)
       if (timeDiff > 1.5) {
@@ -153,18 +154,19 @@ export function DirectVideoPlayer({
     }
 
     const handleRateChange = () => {
-      if (isInternalAction.current) return
+      if (internalActionCount.current > 0) return
       onRateChange?.(video.playbackRate)
     }
 
     const handleVolumeChange = () => {
-      if (isInternalAction.current) return
+      if (internalActionCount.current > 0) return
       onVolumeChange?.(Math.round(video.volume * 100))
       onMuteChange?.(video.muted)
     }
 
     const handleCanPlay = () => {
       setIsLoading(false)
+      setError(null) // Clear any previous error on successful load
     }
 
     const handleWaiting = () => {
@@ -223,7 +225,7 @@ export function DirectVideoPlayer({
     const video = videoRef.current
     if (!video || !videoState?.videoUrl) return
 
-    isInternalAction.current = true
+    internalActionCount.current++
 
     if (videoState.isPlaying && video.paused) {
       video.play().catch(() => {
@@ -234,7 +236,7 @@ export function DirectVideoPlayer({
     }
 
     const timeoutId = setTimeout(() => {
-      isInternalAction.current = false
+      internalActionCount.current--
     }, 100)
 
     return () => clearTimeout(timeoutId)
@@ -245,7 +247,7 @@ export function DirectVideoPlayer({
     const video = videoRef.current
     if (!video) return
 
-    isInternalAction.current = true
+    internalActionCount.current++
 
     if (videoState?.muted !== undefined && video.muted !== videoState.muted) {
       video.muted = videoState.muted
@@ -259,7 +261,7 @@ export function DirectVideoPlayer({
     }
 
     const timeoutId = setTimeout(() => {
-      isInternalAction.current = false
+      internalActionCount.current--
     }, 100)
 
     return () => clearTimeout(timeoutId)
@@ -268,16 +270,16 @@ export function DirectVideoPlayer({
   // Sync playback rate from server
   useEffect(() => {
     const video = videoRef.current
-    if (!video || !videoState?.playbackRate) return
+    if (!video || videoState?.playbackRate === undefined) return
 
-    isInternalAction.current = true
+    internalActionCount.current++
 
     if (video.playbackRate !== videoState.playbackRate) {
       video.playbackRate = videoState.playbackRate
     }
 
     const timeoutId = setTimeout(() => {
-      isInternalAction.current = false
+      internalActionCount.current--
     }, 100)
 
     return () => clearTimeout(timeoutId)
@@ -295,13 +297,18 @@ export function DirectVideoPlayer({
       targetTime += elapsedSinceUpdate
     }
 
+    // Clamp target time to video duration if metadata is loaded
+    if (video.duration && !isNaN(video.duration)) {
+      targetTime = Math.min(targetTime, video.duration)
+    }
+
     // Only seek if difference is more than 2 seconds to avoid constant adjustments
     let timeoutId: ReturnType<typeof setTimeout> | undefined
     if (Math.abs(video.currentTime - targetTime) > 2) {
-      isInternalAction.current = true
+      internalActionCount.current++
       video.currentTime = targetTime
       timeoutId = setTimeout(() => {
-        isInternalAction.current = false
+        internalActionCount.current--
       }, 100)
     }
 
