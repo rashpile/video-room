@@ -14,13 +14,13 @@
 
 ## 3. Direct Video Player Component
 
-- [ ] 3.1 Create `src/components/DirectVideoPlayer.tsx` using HTML5 video element
-- [ ] 3.2 Implement play/pause sync with `onPlay`/`onPause` callbacks
-- [ ] 3.3 Implement seek sync with user-initiated seek detection
-- [ ] 3.4 Implement playback rate sync
-- [ ] 3.5 Implement volume/mute sync
-- [ ] 3.6 Handle video load errors with user-friendly messages
-- [ ] 3.7 Show loading state during buffering
+- [x] 3.1 Create `src/components/DirectVideoPlayer.tsx` using HTML5 video element
+- [x] 3.2 Implement play/pause sync with `onPlay`/`onPause` callbacks
+- [x] 3.3 Implement seek sync with user-initiated seek detection
+- [x] 3.4 Implement playback rate sync
+- [x] 3.5 Implement volume/mute sync
+- [x] 3.6 Handle video load errors with user-friendly messages
+- [x] 3.7 Show loading state during buffering
 
 ## 4. Video Player Wrapper
 
