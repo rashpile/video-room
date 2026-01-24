@@ -34,13 +34,7 @@ export function Watch() {
     createRoom(passcode || undefined, videoUrl)
       .then((result) => {
         if (!cancelled) {
-          // Check if video was actually loaded
-          if (result.videoLoaded === false) {
-            setStatus('error')
-            setError('Invalid video URL. Please provide a valid YouTube URL/ID or a direct video URL.')
-          } else {
-            navigate(`/room/${result.roomId}`, { replace: true })
-          }
+          navigate(`/room/${result.roomId}`, { replace: true })
         }
       })
       .catch((err) => {
