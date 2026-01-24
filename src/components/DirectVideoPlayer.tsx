@@ -226,6 +226,7 @@ export function DirectVideoPlayer({
     if (!video || !videoState?.videoUrl) return
 
     internalActionCount.current++
+    let decremented = false
 
     if (videoState.isPlaying && video.paused) {
       video.play().catch(() => {
@@ -236,10 +237,19 @@ export function DirectVideoPlayer({
     }
 
     const timeoutId = setTimeout(() => {
-      internalActionCount.current--
+      if (!decremented) {
+        decremented = true
+        internalActionCount.current--
+      }
     }, 100)
 
-    return () => clearTimeout(timeoutId)
+    return () => {
+      clearTimeout(timeoutId)
+      if (!decremented) {
+        decremented = true
+        internalActionCount.current--
+      }
+    }
   }, [videoState?.isPlaying, videoState?.videoUrl])
 
   // Sync volume and mute from server
@@ -248,6 +258,7 @@ export function DirectVideoPlayer({
     if (!video) return
 
     internalActionCount.current++
+    let decremented = false
 
     if (videoState?.muted !== undefined && video.muted !== videoState.muted) {
       video.muted = videoState.muted
@@ -261,10 +272,19 @@ export function DirectVideoPlayer({
     }
 
     const timeoutId = setTimeout(() => {
-      internalActionCount.current--
+      if (!decremented) {
+        decremented = true
+        internalActionCount.current--
+      }
     }, 100)
 
-    return () => clearTimeout(timeoutId)
+    return () => {
+      clearTimeout(timeoutId)
+      if (!decremented) {
+        decremented = true
+        internalActionCount.current--
+      }
+    }
   }, [videoState?.volume, videoState?.muted])
 
   // Sync playback rate from server
@@ -273,16 +293,26 @@ export function DirectVideoPlayer({
     if (!video || videoState?.playbackRate === undefined) return
 
     internalActionCount.current++
+    let decremented = false
 
     if (video.playbackRate !== videoState.playbackRate) {
       video.playbackRate = videoState.playbackRate
     }
 
     const timeoutId = setTimeout(() => {
-      internalActionCount.current--
+      if (!decremented) {
+        decremented = true
+        internalActionCount.current--
+      }
     }, 100)
 
-    return () => clearTimeout(timeoutId)
+    return () => {
+      clearTimeout(timeoutId)
+      if (!decremented) {
+        decremented = true
+        internalActionCount.current--
+      }
+    }
   }, [videoState?.playbackRate])
 
   // Handle seek from sync (when server state has significantly different time)
@@ -304,16 +334,26 @@ export function DirectVideoPlayer({
 
     // Only seek if difference is more than 2 seconds to avoid constant adjustments
     let timeoutId: ReturnType<typeof setTimeout> | undefined
+    let decremented = false
     if (Math.abs(video.currentTime - targetTime) > 2) {
       internalActionCount.current++
       video.currentTime = targetTime
       timeoutId = setTimeout(() => {
-        internalActionCount.current--
+        if (!decremented) {
+          decremented = true
+          internalActionCount.current--
+        }
       }, 100)
     }
 
     return () => {
-      if (timeoutId) clearTimeout(timeoutId)
+      if (timeoutId) {
+        clearTimeout(timeoutId)
+        if (!decremented) {
+          decremented = true
+          internalActionCount.current--
+        }
+      }
     }
   }, [videoState?.currentTime, videoState?.videoUrl, videoState?.isPlaying, videoState?.lastUpdateTs])
 
