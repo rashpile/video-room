@@ -52,12 +52,12 @@ Build closed captions button with language selection dropdown.
 
 Create fullscreen functionality that keeps subtitle overlay visible on all platforms.
 
-- [ ] Create `src/hooks/useFullscreen.ts` hook to manage fullscreen state using Fullscreen API
-- [ ] Target the player container element (not iframe) for fullscreen to preserve DOM overlay children
-- [ ] Add fullscreen toggle button to video controls area (expand icon from lucide-react)
-- [ ] Style container for fullscreen: black background, video centered, subtitles positioned correctly
-- [ ] Detect iOS/iPadOS using user agent and show toast warning if native fullscreen is triggered
-- [ ] Handle fullscreen change events to update UI state
+- [x] Create `src/hooks/useFullscreen.ts` hook to manage fullscreen state using Fullscreen API
+- [x] Target the player container element (not iframe) for fullscreen to preserve DOM overlay children
+- [x] Add fullscreen toggle button to video controls area (expand icon from lucide-react)
+- [x] Style container for fullscreen: black background, video centered, subtitles positioned correctly
+- [x] Detect iOS/iPadOS using user agent and show toast warning if native fullscreen is triggered
+- [x] Handle fullscreen change events to update UI state
 
 ### Task 6: Integrate subtitles into YouTube player
 

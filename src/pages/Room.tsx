@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { Maximize, Minimize } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -9,8 +10,10 @@ import {
   CardDescription,
   CardContent,
 } from '@/components/ui/card'
+import { Toast } from '@/components/ui/toast'
 import { getRoomInfo, validatePasscode } from '@/lib/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
+import { useFullscreen } from '@/hooks/useFullscreen'
 import { VideoPlayer } from '@/components/VideoPlayer'
 import { ReactionPicker, ReactionOverlay, useReactionFeed } from '@/components/Reactions'
 import { YouTubeSearch } from '@/components/YouTubeSearch'
@@ -129,7 +132,9 @@ export function Room() {
 
   const [videoUrl, setVideoUrl] = useState('')
   const [videoError, setVideoError] = useState<string | null>(null)
+  const [iosWarning, setIosWarning] = useState<string | null>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
+  const playerContainerRef = useRef<HTMLDivElement>(null)
 
   const { reactions, addReaction } = useReactionFeed()
 
@@ -144,6 +149,24 @@ export function Room() {
     sendReaction,
     retry,
   } = useWebSocket(addReaction)
+
+  const handleFullscreenError = useCallback(() => {
+    // Only show iOS warning if we're on iOS
+    // This will be called if fullscreen fails
+  }, [])
+
+  const { isFullscreen, isSupported: isFullscreenSupported, isIOS, toggleFullscreen } = useFullscreen(
+    playerContainerRef,
+    { onError: handleFullscreenError }
+  )
+
+  // Show iOS warning when user might expect native fullscreen
+  const handleFullscreenClick = useCallback(async () => {
+    if (isIOS && !isFullscreen) {
+      setIosWarning('iOS does not support fullscreen for embedded videos. Subtitles will display in this view.')
+    }
+    await toggleFullscreen()
+  }, [isIOS, isFullscreen, toggleFullscreen])
 
   useEffect(() => {
     if (!roomId) {
@@ -482,17 +505,37 @@ export function Room() {
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className="lg:col-span-3">
-            <div className="aspect-video bg-muted rounded-lg overflow-hidden mb-4">
-              <VideoPlayer
-                videoState={roomState.video}
-                onPlay={handlePlayerPlay}
-                onPause={handlePlayerPause}
-                onSeek={handlePlayerSeek}
-                onRateChange={handlePlayerRateChange}
-                onVolumeChange={handlePlayerVolumeChange}
-                onMuteChange={handlePlayerMuteChange}
-                onError={handlePlayerError}
-              />
+            <div
+              ref={playerContainerRef}
+              className={`relative bg-black rounded-lg overflow-hidden mb-4 ${
+                isFullscreen
+                  ? 'fixed inset-0 z-50 rounded-none flex items-center justify-center'
+                  : 'aspect-video'
+              }`}
+            >
+              <div className={`${isFullscreen ? 'w-full h-full max-h-screen' : 'w-full h-full'}`}>
+                <VideoPlayer
+                  videoState={roomState.video}
+                  onPlay={handlePlayerPlay}
+                  onPause={handlePlayerPause}
+                  onSeek={handlePlayerSeek}
+                  onRateChange={handlePlayerRateChange}
+                  onVolumeChange={handlePlayerVolumeChange}
+                  onMuteChange={handlePlayerMuteChange}
+                  onError={handlePlayerError}
+                />
+              </div>
+              {isFullscreen && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleFullscreenClick}
+                  className="absolute top-4 right-4 bg-black/50 hover:bg-black/70 text-white z-10"
+                  aria-label="Exit fullscreen"
+                >
+                  <Minimize className="h-5 w-5" />
+                </Button>
+              )}
             </div>
 
             <div className="mb-4">
@@ -546,6 +589,27 @@ export function Room() {
                     onClick={handleToggleCaptions}
                   >
                     CC {roomState.video?.captionsEnabled ? 'On' : 'Off'}
+                  </Button>
+                )}
+                {isFullscreenSupported && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleFullscreenClick}
+                    className="ml-auto"
+                    aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                  >
+                    {isFullscreen ? (
+                      <>
+                        <Minimize className="h-4 w-4 mr-1.5" />
+                        Exit Fullscreen
+                      </>
+                    ) : (
+                      <>
+                        <Maximize className="h-4 w-4 mr-1.5" />
+                        Fullscreen
+                      </>
+                    )}
                   </Button>
                 )}
               </div>
@@ -608,6 +672,16 @@ export function Room() {
         </div>
 
         <ReactionOverlay reactions={reactions} />
+
+        {/* iOS fullscreen warning toast */}
+        {iosWarning && (
+          <Toast
+            message={iosWarning}
+            type="warning"
+            duration={5000}
+            onClose={() => setIosWarning(null)}
+          />
+        )}
 
         {/* Disconnection overlay */}
         {isDisconnected && (
