@@ -20,6 +20,11 @@ function parseTimestamp(timestamp: string): number {
     seconds = parseFloat(parts[1])
   }
 
+  // Return 0 for malformed timestamps to avoid NaN propagation
+  if (isNaN(hours) || isNaN(minutes) || isNaN(seconds)) {
+    return 0
+  }
+
   return hours * 3600 + minutes * 60 + seconds
 }
 

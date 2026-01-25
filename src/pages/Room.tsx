@@ -185,9 +185,10 @@ export function Room() {
       const lastUpdate = roomState.video.lastUpdateTs ?? Date.now()
 
       // Update time every 100ms for smooth subtitle updates
+      const playbackRate = roomState.video?.playbackRate ?? 1
       videoTimeIntervalRef.current = setInterval(() => {
         const elapsed = (Date.now() - lastUpdate) / 1000
-        setCurrentVideoTime(startTime + elapsed)
+        setCurrentVideoTime(startTime + elapsed * playbackRate)
       }, 100)
     } else if (roomState.video?.currentTime !== undefined) {
       // Video is paused, use the current time from state
@@ -200,21 +201,15 @@ export function Room() {
         videoTimeIntervalRef.current = null
       }
     }
-  }, [roomState.video?.isPlaying, roomState.video?.currentTime, roomState.video?.videoId, roomState.video?.lastUpdateTs])
+  }, [roomState.video?.isPlaying, roomState.video?.currentTime, roomState.video?.videoId, roomState.video?.lastUpdateTs, roomState.video?.playbackRate])
 
   // Clear subtitles when video changes
   useEffect(() => {
     setCurrentVideoTime(0)
   }, [currentVideoId])
 
-  const handleFullscreenError = useCallback(() => {
-    // Only show iOS warning if we're on iOS
-    // This will be called if fullscreen fails
-  }, [])
-
   const { isFullscreen, isSupported: isFullscreenSupported, isIOS, toggleFullscreen } = useFullscreen(
-    playerContainerRef,
-    { onError: handleFullscreenError }
+    playerContainerRef
   )
 
   // Show iOS warning when user might expect native fullscreen

@@ -14,7 +14,6 @@ interface UseSubtitlesReturn {
   toggleLanguage: (lang: SubtitleLanguage) => void
   languageStates: Record<SubtitleLanguage, SubtitleState>
   getCurrentCues: (currentTime: number) => { primary: SubtitleCue | null; secondary: SubtitleCue | null }
-  clearSubtitles: () => void
 }
 
 const MAX_LANGUAGES = 2
@@ -115,21 +114,10 @@ export function useSubtitles(videoId: string | null): UseSubtitlesReturn {
     [selectedLanguages, languageStates]
   )
 
-  const clearSubtitles = useCallback(() => {
-    fetchedRef.current.clear()
-    setSelectedLanguages([])
-    setLanguageStates({
-      en: { cues: [], loading: false, error: null },
-      ru: { cues: [], loading: false, error: null },
-      ro: { cues: [], loading: false, error: null },
-    })
-  }, [])
-
   return {
     selectedLanguages,
     toggleLanguage,
     languageStates,
     getCurrentCues,
-    clearSubtitles,
   }
 }

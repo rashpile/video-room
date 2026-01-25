@@ -243,6 +243,7 @@ const PAKO_SERVICES_KEY = process.env.PAKO_SERVICES_KEY
 
 // In-memory cache for subtitle requests: key = "${videoId}-${lang}", value = VTT content
 const subtitleCache = new Map<string, string>()
+const MAX_SUBTITLE_CACHE_SIZE = 100
 
 // Proxy subtitle requests to external API
 app.get('/api/subtitles', async (req, res) => {
@@ -263,6 +264,13 @@ app.get('/api/subtitles', async (req, res) => {
 
   if (!lang || typeof lang !== 'string' || lang.trim().length === 0) {
     res.status(400).json({ error: 'lang query parameter is required' })
+    return
+  }
+
+  // Validate lang against allowed values
+  const allowedLangs = ['en', 'ru', 'ro']
+  if (!allowedLangs.includes(lang)) {
+    res.status(400).json({ error: 'Invalid language code. Supported: en, ru, ro' })
     return
   }
 
@@ -305,7 +313,12 @@ app.get('/api/subtitles', async (req, res) => {
 
     const vttContent = await response.text()
 
-    // Cache the successful response
+    // Cache the successful response with LRU eviction
+    if (subtitleCache.size >= MAX_SUBTITLE_CACHE_SIZE) {
+      // Delete the oldest entry (first key in Map iteration order)
+      const firstKey = subtitleCache.keys().next().value
+      if (firstKey) subtitleCache.delete(firstKey)
+    }
     subtitleCache.set(cacheKey, vttContent)
 
     res.setHeader('Content-Type', 'text/vtt')
