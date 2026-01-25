@@ -63,10 +63,10 @@ Create fullscreen functionality that keeps subtitle overlay visible on all platf
 
 Wire up all subtitle components with the existing YouTube player.
 
-- [ ] Import and use `useSubtitles` hook in Room page, passing video ID when it changes
-- [ ] Track current video time in Room component (add state updated from player callbacks)
-- [ ] Add `SubtitleOverlay` as sibling to `YouTubePlayer` inside a shared container div with relative positioning
-- [ ] Pass `getCurrentCues(currentTime)` result to SubtitleOverlay
-- [ ] Add `SubtitleMenu` to the controls area below/beside the video URL input
-- [ ] Wrap video player and overlay in fullscreen-target container
-- [ ] Clear subtitles when video changes
+- [x] Import and use `useSubtitles` hook in Room page, passing video ID when it changes
+- [x] Track current video time in Room component (add state updated from player callbacks)
+- [x] Add `SubtitleOverlay` as sibling to `YouTubePlayer` inside a shared container div with relative positioning
+- [x] Pass `getCurrentCues(currentTime)` result to SubtitleOverlay
+- [x] Add `SubtitleMenu` to the controls area below/beside the video URL input
+- [x] Wrap video player and overlay in fullscreen-target container
+- [x] Clear subtitles when video changes
