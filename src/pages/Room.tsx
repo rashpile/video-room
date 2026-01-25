@@ -157,6 +157,9 @@ export function Room() {
   const [currentVideoTime, setCurrentVideoTime] = useState(0)
   const videoTimeIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
+  // Subtitle service availability
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState(false)
+
   // Subtitle management - only for YouTube videos
   const currentVideoId = roomState.video?.videoType === 'youtube' ? roomState.video?.videoId ?? null : null
   const {
@@ -240,6 +243,14 @@ export function Room() {
         setErrorType(classifyErrorByMessage(errorMsg))
       })
   }, [roomId])
+
+  // Check if subtitle service is available
+  useEffect(() => {
+    fetch('/api/subtitles/status')
+      .then((res) => res.json())
+      .then((data) => setSubtitlesEnabled(data.enabled === true))
+      .catch(() => setSubtitlesEnabled(false))
+  }, [])
 
   // Watch WebSocket status to update room status
   useEffect(() => {
@@ -633,7 +644,7 @@ export function Room() {
                     <option value={2}>2x</option>
                   </select>
                 </div>
-                {roomState.video?.videoType === 'youtube' && (
+                {subtitlesEnabled && roomState.video?.videoType === 'youtube' && (
                   <SubtitleMenu
                     selectedLanguages={selectedLanguages}
                     languageStates={languageStates}

@@ -241,8 +241,8 @@ app.get('/api/youtube/status', (_req, res) => {
 const SUBTITLE_URL = process.env.SUBTITLE_URL
 const PAKO_SERVICES_KEY = process.env.PAKO_SERVICES_KEY
 
-// In-memory cache for subtitle requests: key = "${videoId}-${lang}", value = VTT content
-const subtitleCache = new Map<string, string>()
+// In-memory cache for subtitle requests: key = "${videoId}-${lang}", value = VTT content (null = no subtitles exist)
+const subtitleCache = new Map<string, string | null>()
 const MAX_SUBTITLE_CACHE_SIZE = 100
 
 // Proxy subtitle requests to external API
@@ -278,6 +278,11 @@ app.get('/api/subtitles', async (req, res) => {
   const cacheKey = `${videoId}-${lang}`
   const cachedContent = subtitleCache.get(cacheKey)
   if (cachedContent !== undefined) {
+    // null indicates cached 404 (no subtitles exist)
+    if (cachedContent === null) {
+      res.status(404).json({ error: 'No subtitles found for this video and language' })
+      return
+    }
     res.setHeader('Content-Type', 'text/vtt')
     res.send(cachedContent)
     return
@@ -303,6 +308,12 @@ app.get('/api/subtitles', async (req, res) => {
 
     if (!response.ok) {
       if (response.status === 404) {
+        // Cache negative result to avoid repeated calls for non-existent subtitles
+        if (subtitleCache.size >= MAX_SUBTITLE_CACHE_SIZE) {
+          const firstKey = subtitleCache.keys().next().value
+          if (firstKey) subtitleCache.delete(firstKey)
+        }
+        subtitleCache.set(cacheKey, null)
         res.status(404).json({ error: 'No subtitles found for this video and language' })
         return
       }

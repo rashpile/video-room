@@ -72,27 +72,34 @@ export function useSubtitles(videoId: string | null): UseSubtitlesReturn {
 
       // Fetch subtitles if not already fetched and video is loaded
       if (videoId && !fetchedRef.current.has(`${videoId}-${lang}`)) {
-        fetchedRef.current.add(`${videoId}-${lang}`)
+        const fetchVideoId = videoId
+        fetchedRef.current.add(`${fetchVideoId}-${lang}`)
 
         setLanguageStates((prev) => ({
           ...prev,
           [lang]: { ...prev[lang], loading: true, error: null },
         }))
 
-        fetchSubtitles(videoId, lang)
+        fetchSubtitles(fetchVideoId, lang)
           .then((cues) => {
-            setLanguageStates((prev) => ({
-              ...prev,
-              [lang]: { cues, loading: false, error: null },
-            }))
+            // Only update state if video hasn't changed during fetch
+            if (currentVideoIdRef.current === fetchVideoId) {
+              setLanguageStates((prev) => ({
+                ...prev,
+                [lang]: { cues, loading: false, error: null },
+              }))
+            }
           })
           .catch((err) => {
-            // Remove from fetchedRef to allow retry on next toggle
-            fetchedRef.current.delete(`${videoId}-${lang}`)
-            setLanguageStates((prev) => ({
-              ...prev,
-              [lang]: { cues: [], loading: false, error: err.message },
-            }))
+            // Only update state if video hasn't changed during fetch
+            if (currentVideoIdRef.current === fetchVideoId) {
+              // Remove from fetchedRef to allow retry on next toggle
+              fetchedRef.current.delete(`${fetchVideoId}-${lang}`)
+              setLanguageStates((prev) => ({
+                ...prev,
+                [lang]: { cues: [], loading: false, error: err.message },
+              }))
+            }
           })
       }
     },
