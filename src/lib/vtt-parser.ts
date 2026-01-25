@@ -56,7 +56,7 @@ export function parseVTT(vttContent: string): SubtitleCue[] {
     if (line.includes('-->')) {
       const [startStr, endStr] = line.split('-->')
       const startTime = parseTimestamp(startStr)
-      const endTime = parseTimestamp(endStr.split(' ')[0]) // Remove position/alignment settings
+      const endTime = parseTimestamp(endStr.trim().split(' ')[0]) // Remove position/alignment settings
 
       // Collect text lines until empty line or next timestamp
       const textLines: string[] = []

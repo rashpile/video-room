@@ -296,7 +296,7 @@ app.get('/api/subtitles', async (req, res) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${PAKO_SERVICES_KEY}`,
+        'X-API-KEY': PAKO_SERVICES_KEY,
       },
       body: JSON.stringify({
         url,
@@ -307,22 +307,46 @@ app.get('/api/subtitles', async (req, res) => {
     })
 
     if (!response.ok) {
-      if (response.status === 404) {
-        // Cache negative result to avoid repeated calls for non-existent subtitles
-        if (subtitleCache.size >= MAX_SUBTITLE_CACHE_SIZE) {
-          const firstKey = subtitleCache.keys().next().value
-          if (firstKey) subtitleCache.delete(firstKey)
-        }
-        subtitleCache.set(cacheKey, null)
-        res.status(404).json({ error: 'No subtitles found for this video and language' })
-        return
-      }
       console.error('Subtitle API error:', response.status, response.statusText)
       res.status(502).json({ error: 'Subtitle service error' })
       return
     }
 
-    const vttContent = await response.text()
+    const data = await response.json() as {
+      status: string
+      subtitles: Array<{
+        language: string
+        format: string
+        content: string
+      }> | null
+    }
+
+    // Check if subtitles were found
+    if (data.status !== 'success' || !data.subtitles || data.subtitles.length === 0) {
+      // Cache negative result to avoid repeated calls for non-existent subtitles
+      if (subtitleCache.size >= MAX_SUBTITLE_CACHE_SIZE) {
+        const firstKey = subtitleCache.keys().next().value
+        if (firstKey) subtitleCache.delete(firstKey)
+      }
+      subtitleCache.set(cacheKey, null)
+      res.status(404).json({ error: 'No subtitles found for this video and language' })
+      return
+    }
+
+    // Find subtitle matching requested language (e.g., "en" matches "en-US")
+    const subtitle = data.subtitles.find(s => s.language.startsWith(lang))
+    const vttContent = subtitle?.content
+
+    if (!vttContent) {
+      // Subtitles exist but not for requested language
+      if (subtitleCache.size >= MAX_SUBTITLE_CACHE_SIZE) {
+        const firstKey = subtitleCache.keys().next().value
+        if (firstKey) subtitleCache.delete(firstKey)
+      }
+      subtitleCache.set(cacheKey, null)
+      res.status(404).json({ error: 'No subtitles found for this video and language' })
+      return
+    }
 
     // Cache the successful response with LRU eviction
     if (subtitleCache.size >= MAX_SUBTITLE_CACHE_SIZE) {
