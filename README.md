@@ -148,6 +148,8 @@ Available image tags:
 |----------|----------|---------|-------------|
 | `PORT` | No | `3001` | Backend server port |
 | `YOUTUBE_API_KEY` | No | - | YouTube Data API v3 key. When set, enables in-app YouTube search. When not set, search is hidden and users must provide video IDs directly. |
+| `SUBTITLE_URL` | No | - | Base URL for external subtitle API. When set with `PAKO_SERVICES_KEY`, enables subtitle fetching for videos. |
+| `PAKO_SERVICES_KEY` | No | - | API key for the external subtitle service. Required together with `SUBTITLE_URL`. |
 
 ### Setting Environment Variables
 

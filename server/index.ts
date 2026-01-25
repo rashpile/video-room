@@ -237,6 +237,91 @@ app.get('/api/youtube/status', (_req, res) => {
   res.json({ enabled })
 })
 
+// Subtitle proxy configuration
+const SUBTITLE_URL = process.env.SUBTITLE_URL
+const PAKO_SERVICES_KEY = process.env.PAKO_SERVICES_KEY
+
+// In-memory cache for subtitle requests: key = "${videoId}-${lang}", value = VTT content
+const subtitleCache = new Map<string, string>()
+
+// Proxy subtitle requests to external API
+app.get('/api/subtitles', async (req, res) => {
+  // Check if subtitle service is configured
+  if (!SUBTITLE_URL || !PAKO_SERVICES_KEY) {
+    res.status(501).json({ error: 'Subtitle service is not configured' })
+    return
+  }
+
+  const videoId = req.query.videoId as string
+  const lang = req.query.lang as string
+
+  // Validate required parameters
+  if (!videoId || typeof videoId !== 'string' || videoId.trim().length === 0) {
+    res.status(400).json({ error: 'videoId query parameter is required' })
+    return
+  }
+
+  if (!lang || typeof lang !== 'string' || lang.trim().length === 0) {
+    res.status(400).json({ error: 'lang query parameter is required' })
+    return
+  }
+
+  // Check cache first
+  const cacheKey = `${videoId}-${lang}`
+  const cachedContent = subtitleCache.get(cacheKey)
+  if (cachedContent !== undefined) {
+    res.setHeader('Content-Type', 'text/vtt')
+    res.send(cachedContent)
+    return
+  }
+
+  try {
+    // Build YouTube URL from video ID
+    const url = `https://www.youtube.com/watch?v=${videoId}`
+
+    const response = await fetch(`${SUBTITLE_URL}/v1/subtitles`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${PAKO_SERVICES_KEY}`,
+      },
+      body: JSON.stringify({
+        url,
+        timeout: 60,
+        format: 'vtt',
+        languages: [lang],
+      }),
+    })
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        res.status(404).json({ error: 'No subtitles found for this video and language' })
+        return
+      }
+      console.error('Subtitle API error:', response.status, response.statusText)
+      res.status(502).json({ error: 'Subtitle service error' })
+      return
+    }
+
+    const vttContent = await response.text()
+
+    // Cache the successful response
+    subtitleCache.set(cacheKey, vttContent)
+
+    res.setHeader('Content-Type', 'text/vtt')
+    res.send(vttContent)
+  } catch (error) {
+    console.error('Subtitle fetch error:', error)
+    res.status(502).json({ error: 'Failed to fetch subtitles' })
+  }
+})
+
+// Check if subtitle service is enabled
+app.get('/api/subtitles/status', (_req, res) => {
+  const enabled = !!(SUBTITLE_URL && PAKO_SERVICES_KEY)
+  res.json({ enabled })
+})
+
 // Serve static files in production
 if (process.env.NODE_ENV === 'production') {
   const distPath = path.join(__dirname, '..', 'dist')

@@ -9,11 +9,11 @@ Enable external subtitle display for YouTube videos with support for multiple la
 
 Add server endpoint to proxy subtitle requests to external API, keeping API key secure and avoiding CORS issues.
 
-- [ ] Add `SUBTITLE_URL` and `PAKO_SERVICES_KEY` environment variables to server config (document in README)
-- [ ] Create `GET /api/subtitles` endpoint in `server/index.ts` that accepts `videoId` and `lang` query params
-- [ ] Proxy request to external API at `${SUBTITLE_URL}/v1/subtitles` with POST body: `{ url, timeout: 60, format: "vtt", languages: [lang] }`
-- [ ] Add in-memory cache (Map with `${videoId}-${lang}` key) to avoid repeated API calls
-- [ ] Return VTT content on success, appropriate error status on failure (404 for no subtitles, 502 for API error)
+- [x] Add `SUBTITLE_URL` and `PAKO_SERVICES_KEY` environment variables to server config (document in README)
+- [x] Create `GET /api/subtitles` endpoint in `server/index.ts` that accepts `videoId` and `lang` query params
+- [x] Proxy request to external API at `${SUBTITLE_URL}/v1/subtitles` with POST body: `{ url, timeout: 60, format: "vtt", languages: [lang] }`
+- [x] Add in-memory cache (Map with `${videoId}-${lang}` key) to avoid repeated API calls
+- [x] Return VTT content on success, appropriate error status on failure (404 for no subtitles, 502 for API error)
 
 ### Task 2: Create VTT parser and subtitle state hook
 
