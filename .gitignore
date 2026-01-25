@@ -26,3 +26,5 @@ Thumbs.db
 
 # ralphex progress logs
 progress*.txt
+*.tsbuildinfo
+.claude/settings.local.json
