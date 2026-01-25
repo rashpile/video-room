@@ -1,4 +1,5 @@
 import { Room, RoomState, VideoState } from './types.js'
+import { detectVideoType } from '../shared/ws-types.js'
 import crypto from 'crypto'
 
 const rooms = new Map<string, Room>()
@@ -25,15 +26,36 @@ function createDefaultVideoState(): VideoState {
   }
 }
 
-export function createRoom(passcode: string | null = null): RoomState {
+export interface CreateRoomOptions {
+  passcode?: string | null
+  initialVideoUrl?: string | null
+}
+
+export function createRoom(options: CreateRoomOptions = {}): RoomState {
+  const { passcode = null, initialVideoUrl = null } = options
   const roomId = generateRoomId()
+
+  const video = createDefaultVideoState()
+
+  // If initial video URL provided, detect type and set video state
+  if (initialVideoUrl) {
+    const detection = detectVideoType(initialVideoUrl)
+    if (detection.type === 'youtube' && detection.videoId) {
+      video.videoId = detection.videoId
+      video.videoType = 'youtube'
+    } else if (detection.type === 'direct' && detection.videoUrl) {
+      video.videoUrl = detection.videoUrl
+      video.videoType = 'direct'
+    }
+    // If invalid, leave video state as default (no video loaded)
+  }
 
   const state: RoomState = {
     roomId,
     passcode,
     hostClientId: null,
     participants: [],
-    video: createDefaultVideoState(),
+    video,
     expiresAt: null,
     ttlTimer: null,
   }

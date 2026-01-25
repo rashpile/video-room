@@ -13,6 +13,7 @@ A web-based "watch together" service that allows up to 5 guests to watch YouTube
 - YouTube search (when API key is configured)
 - Auto-reconnect with disconnected state UI
 - 15-minute TTL for empty rooms
+- Direct video URL room creation via `/watch` endpoint
 
 ## Tech Stack
 
@@ -176,6 +177,24 @@ npm run server
 4. Create credentials (API key)
 5. Optionally restrict the key to YouTube Data API v3
 
+## Direct Video URL Room Creation
+
+You can create a room with a pre-loaded video using the `/watch` endpoint:
+
+```
+/watch?v=VIDEO_URL&passcode=OPTIONAL_PASSCODE
+```
+
+Parameters:
+- `v` (required): YouTube video URL/ID or direct video URL (MP4, WebM)
+- `passcode` (optional): Room passcode for protection
+
+Examples:
+- `/watch?v=dQw4w9WgXcQ` - YouTube video ID
+- `/watch?v=https://youtube.com/watch?v=dQw4w9WgXcQ` - YouTube URL
+- `/watch?v=https://example.com/video.mp4` - Direct video URL
+- `/watch?v=dQw4w9WgXcQ&passcode=secret` - With passcode protection
+
 ## Manual Test Checklist
 
 ### Room Creation and Joining
@@ -232,6 +251,15 @@ npm run server
 
 - [ ] Try to play unembeddable video - verify error message
 - [ ] Try invalid video ID - verify error message
+
+### Direct Video URL Room Creation (/watch)
+
+- [ ] Open `/watch?v=YOUTUBE_VIDEO_ID` - verify room creates with video loaded
+- [ ] Open `/watch?v=YOUTUBE_URL` - verify room creates with video loaded
+- [ ] Open `/watch?v=DIRECT_VIDEO_URL` - verify room creates with direct video loaded
+- [ ] Open `/watch?v=VIDEO_URL&passcode=test` - verify room creates with passcode
+- [ ] Open `/watch` without `v` param - verify redirect to landing page
+- [ ] Open `/watch?v=invalid` - verify error message displays
 
 ### Room TTL
 

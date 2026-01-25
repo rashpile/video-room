@@ -14,6 +14,7 @@ import {
   hasPasscode,
   validatePasscode,
 } from './room-store.js'
+import { detectVideoType } from '../shared/ws-types.js'
 import {
   handleConnection,
   handleMessage,
@@ -72,13 +73,43 @@ app.get('/api/health', (_req, res) => {
 
 // Create a new room
 app.post('/api/rooms', (req, res) => {
-  const { passcode } = req.body as { passcode?: string }
+  const { passcode, videoUrl } = req.body as { passcode?: string; videoUrl?: string }
 
-  const roomState = createRoom(passcode || null)
+  // Validate passcode if provided
+  if (passcode !== undefined && (typeof passcode !== 'string' || passcode.length > 128)) {
+    res.status(400).json({ error: 'Invalid passcode' })
+    return
+  }
+
+  // Validate videoUrl if provided
+  if (videoUrl !== undefined && (typeof videoUrl !== 'string' || videoUrl.length > 2048)) {
+    res.status(400).json({ error: 'Invalid video URL' })
+    return
+  }
+
+  // Pre-validate video URL format before creating room to avoid orphaned rooms
+  if (videoUrl) {
+    const detection = detectVideoType(videoUrl)
+    if (detection.type === 'invalid') {
+      res.status(400).json({ error: 'Invalid video URL format' })
+      return
+    }
+  }
+
+  const roomState = createRoom({
+    passcode: passcode || null,
+    initialVideoUrl: videoUrl || null,
+  })
+
+  // Check if video was actually loaded when videoUrl was provided
+  const videoLoaded = videoUrl
+    ? roomState.video.videoId !== null || roomState.video.videoUrl !== null
+    : null
 
   res.status(201).json({
     roomId: roomState.roomId,
     hasPasscode: !!roomState.passcode,
+    videoLoaded,
   })
 })
 
