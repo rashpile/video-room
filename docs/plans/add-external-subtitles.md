@@ -29,12 +29,12 @@ Build client-side utilities to parse VTT format and manage subtitle state.
 
 Build React component to render subtitles positioned over video.
 
-- [ ] Create `src/components/SubtitleOverlay.tsx` that receives `cues` array and renders positioned subtitle text
-- [ ] Position primary subtitle (first language) at bottom center with semi-transparent dark background
-- [ ] Position secondary subtitle (second language) at top center with smaller font and semi-transparent background
-- [ ] Style: white text, text-shadow for readability, padding, max-width 80%, centered horizontally
-- [ ] Use absolute positioning within a container that overlays the video player
-- [ ] Handle empty cues (hide overlay when no active subtitle)
+- [x] Create `src/components/SubtitleOverlay.tsx` that receives `cues` array and renders positioned subtitle text
+- [x] Position primary subtitle (first language) at bottom center with semi-transparent dark background
+- [x] Position secondary subtitle (second language) at top center with smaller font and semi-transparent background
+- [x] Style: white text, text-shadow for readability, padding, max-width 80%, centered horizontally
+- [x] Use absolute positioning within a container that overlays the video player
+- [x] Handle empty cues (hide overlay when no active subtitle)
 
 ### Task 4: Create CC menu component
 
