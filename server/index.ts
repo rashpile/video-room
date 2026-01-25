@@ -237,6 +237,139 @@ app.get('/api/youtube/status', (_req, res) => {
   res.json({ enabled })
 })
 
+// Subtitle proxy configuration
+const SUBTITLE_URL = process.env.SUBTITLE_URL
+const PAKO_SERVICES_KEY = process.env.PAKO_SERVICES_KEY
+
+// In-memory cache for subtitle requests: key = "${videoId}-${lang}", value = VTT content (null = no subtitles exist)
+const subtitleCache = new Map<string, string | null>()
+const MAX_SUBTITLE_CACHE_SIZE = 100
+
+// Proxy subtitle requests to external API
+app.get('/api/subtitles', async (req, res) => {
+  // Check if subtitle service is configured
+  if (!SUBTITLE_URL || !PAKO_SERVICES_KEY) {
+    res.status(501).json({ error: 'Subtitle service is not configured' })
+    return
+  }
+
+  const videoId = req.query.videoId as string
+  const lang = req.query.lang as string
+
+  // Validate required parameters
+  if (!videoId || typeof videoId !== 'string' || videoId.trim().length === 0) {
+    res.status(400).json({ error: 'videoId query parameter is required' })
+    return
+  }
+
+  if (!lang || typeof lang !== 'string' || lang.trim().length === 0) {
+    res.status(400).json({ error: 'lang query parameter is required' })
+    return
+  }
+
+  // Validate lang against allowed values
+  const allowedLangs = ['en', 'ru', 'ro']
+  if (!allowedLangs.includes(lang)) {
+    res.status(400).json({ error: 'Invalid language code. Supported: en, ru, ro' })
+    return
+  }
+
+  // Check cache first
+  const cacheKey = `${videoId}-${lang}`
+  const cachedContent = subtitleCache.get(cacheKey)
+  if (cachedContent !== undefined) {
+    // null indicates cached 404 (no subtitles exist)
+    if (cachedContent === null) {
+      res.status(404).json({ error: 'No subtitles found for this video and language' })
+      return
+    }
+    res.setHeader('Content-Type', 'text/vtt')
+    res.send(cachedContent)
+    return
+  }
+
+  try {
+    // Build YouTube URL from video ID
+    const url = `https://www.youtube.com/watch?v=${videoId}`
+
+    const response = await fetch(`${SUBTITLE_URL}/v1/subtitles`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-KEY': PAKO_SERVICES_KEY,
+      },
+      body: JSON.stringify({
+        url,
+        timeout: 60,
+        format: 'vtt',
+        languages: [lang],
+      }),
+    })
+
+    if (!response.ok) {
+      console.error('Subtitle API error:', response.status, response.statusText)
+      res.status(502).json({ error: 'Subtitle service error' })
+      return
+    }
+
+    const data = await response.json() as {
+      status: string
+      subtitles: Array<{
+        language: string
+        format: string
+        content: string
+      }> | null
+    }
+
+    // Check if subtitles were found
+    if (data.status !== 'success' || !data.subtitles || data.subtitles.length === 0) {
+      // Cache negative result to avoid repeated calls for non-existent subtitles
+      if (subtitleCache.size >= MAX_SUBTITLE_CACHE_SIZE) {
+        const firstKey = subtitleCache.keys().next().value
+        if (firstKey) subtitleCache.delete(firstKey)
+      }
+      subtitleCache.set(cacheKey, null)
+      res.status(404).json({ error: 'No subtitles found for this video and language' })
+      return
+    }
+
+    // Find subtitle matching requested language (e.g., "en" matches "en-US")
+    const subtitle = data.subtitles.find(s => s.language.startsWith(lang))
+    const vttContent = subtitle?.content
+
+    if (!vttContent) {
+      // Subtitles exist but not for requested language
+      if (subtitleCache.size >= MAX_SUBTITLE_CACHE_SIZE) {
+        const firstKey = subtitleCache.keys().next().value
+        if (firstKey) subtitleCache.delete(firstKey)
+      }
+      subtitleCache.set(cacheKey, null)
+      res.status(404).json({ error: 'No subtitles found for this video and language' })
+      return
+    }
+
+    // Cache the successful response with LRU eviction
+    if (subtitleCache.size >= MAX_SUBTITLE_CACHE_SIZE) {
+      // Delete the oldest entry (first key in Map iteration order)
+      const firstKey = subtitleCache.keys().next().value
+      if (firstKey) subtitleCache.delete(firstKey)
+    }
+    subtitleCache.set(cacheKey, vttContent)
+
+    res.setHeader('Content-Type', 'text/vtt')
+    res.send(vttContent)
+  } catch (error) {
+    console.error('Subtitle fetch error:', error)
+    res.status(502).json({ error: 'Failed to fetch subtitles' })
+  }
+})
+
+// Check if subtitle service is enabled
+app.get('/api/subtitles/status', (_req, res) => {
+  const enabled = !!(SUBTITLE_URL && PAKO_SERVICES_KEY)
+  res.json({ enabled })
+})
+
 // Serve static files in production
 if (process.env.NODE_ENV === 'production') {
   const distPath = path.join(__dirname, '..', 'dist')

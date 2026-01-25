@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { Maximize, Minimize } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -9,9 +10,14 @@ import {
   CardDescription,
   CardContent,
 } from '@/components/ui/card'
+import { Toast } from '@/components/ui/toast'
 import { getRoomInfo, validatePasscode } from '@/lib/api'
 import { useWebSocket } from '@/hooks/useWebSocket'
+import { useFullscreen } from '@/hooks/useFullscreen'
+import { useSubtitles } from '@/hooks/useSubtitles'
 import { VideoPlayer } from '@/components/VideoPlayer'
+import { SubtitleOverlay } from '@/components/SubtitleOverlay'
+import { SubtitleMenu } from '@/components/SubtitleMenu'
 import { ReactionPicker, ReactionOverlay, useReactionFeed } from '@/components/Reactions'
 import { YouTubeSearch } from '@/components/YouTubeSearch'
 import { detectVideoType } from '@/lib/videoUtils'
@@ -129,7 +135,9 @@ export function Room() {
 
   const [videoUrl, setVideoUrl] = useState('')
   const [videoError, setVideoError] = useState<string | null>(null)
+  const [iosWarning, setIosWarning] = useState<string | null>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
+  const playerContainerRef = useRef<HTMLDivElement>(null)
 
   const { reactions, addReaction } = useReactionFeed()
 
@@ -144,6 +152,76 @@ export function Room() {
     sendReaction,
     retry,
   } = useWebSocket(addReaction)
+
+  // Current video time for subtitle synchronization
+  const [currentVideoTime, setCurrentVideoTime] = useState(0)
+  const videoTimeIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  // Subtitle service availability
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState(false)
+
+  // Subtitle management - only for YouTube videos
+  const currentVideoId = roomState.video?.videoType === 'youtube' ? roomState.video?.videoId ?? null : null
+  const {
+    selectedLanguages,
+    toggleLanguage,
+    languageStates,
+    getCurrentCues,
+  } = useSubtitles(currentVideoId)
+
+  // Get current subtitle cues based on video time
+  const subtitleCues = useMemo(() => {
+    return getCurrentCues(currentVideoTime)
+  }, [getCurrentCues, currentVideoTime])
+
+  // Track video time for subtitle synchronization
+  useEffect(() => {
+    // Clear existing interval
+    if (videoTimeIntervalRef.current) {
+      clearInterval(videoTimeIntervalRef.current)
+      videoTimeIntervalRef.current = null
+    }
+
+    // Only track time when video is playing
+    if (roomState.video?.isPlaying && roomState.video?.videoId) {
+      const startTime = roomState.video.currentTime
+      const lastUpdate = roomState.video.lastUpdateTs ?? Date.now()
+
+      // Update time every 100ms for smooth subtitle updates
+      const playbackRate = roomState.video?.playbackRate ?? 1
+      videoTimeIntervalRef.current = setInterval(() => {
+        const elapsed = (Date.now() - lastUpdate) / 1000
+        setCurrentVideoTime(startTime + elapsed * playbackRate)
+      }, 100)
+    } else if (roomState.video?.currentTime !== undefined) {
+      // Video is paused, use the current time from state
+      setCurrentVideoTime(roomState.video.currentTime)
+    }
+
+    return () => {
+      if (videoTimeIntervalRef.current) {
+        clearInterval(videoTimeIntervalRef.current)
+        videoTimeIntervalRef.current = null
+      }
+    }
+  }, [roomState.video?.isPlaying, roomState.video?.currentTime, roomState.video?.videoId, roomState.video?.lastUpdateTs, roomState.video?.playbackRate])
+
+  // Clear subtitles when video changes
+  useEffect(() => {
+    setCurrentVideoTime(0)
+  }, [currentVideoId])
+
+  const { isFullscreen, isSupported: isFullscreenSupported, isIOS, toggleFullscreen } = useFullscreen(
+    playerContainerRef
+  )
+
+  // Show iOS warning when user might expect native fullscreen
+  const handleFullscreenClick = useCallback(async () => {
+    if (isIOS && !isFullscreen) {
+      setIosWarning('iOS does not support fullscreen for embedded videos. Subtitles will display in this view.')
+    }
+    await toggleFullscreen()
+  }, [isIOS, isFullscreen, toggleFullscreen])
 
   useEffect(() => {
     if (!roomId) {
@@ -165,6 +243,14 @@ export function Room() {
         setErrorType(classifyErrorByMessage(errorMsg))
       })
   }, [roomId])
+
+  // Check if subtitle service is available
+  useEffect(() => {
+    fetch('/api/subtitles/status')
+      .then((res) => res.json())
+      .then((data) => setSubtitlesEnabled(data.enabled === true))
+      .catch(() => setSubtitlesEnabled(false))
+  }, [])
 
   // Watch WebSocket status to update room status
   useEffect(() => {
@@ -279,11 +365,6 @@ export function Room() {
   const handlePlayerMuteChange = useCallback((muted: boolean) => {
     sendAction({ type: 'action', action: 'setMute', muted })
   }, [sendAction])
-
-  const handleToggleCaptions = useCallback(() => {
-    const currentEnabled = roomState.video?.captionsEnabled ?? false
-    sendAction({ type: 'action', action: 'setCaptions', enabled: !currentEnabled })
-  }, [sendAction, roomState.video?.captionsEnabled])
 
   const handlePlayerError = useCallback((message: string) => {
     console.error('YouTube player error:', message)
@@ -482,17 +563,41 @@ export function Room() {
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className="lg:col-span-3">
-            <div className="aspect-video bg-muted rounded-lg overflow-hidden mb-4">
-              <VideoPlayer
-                videoState={roomState.video}
-                onPlay={handlePlayerPlay}
-                onPause={handlePlayerPause}
-                onSeek={handlePlayerSeek}
-                onRateChange={handlePlayerRateChange}
-                onVolumeChange={handlePlayerVolumeChange}
-                onMuteChange={handlePlayerMuteChange}
-                onError={handlePlayerError}
-              />
+            <div
+              ref={playerContainerRef}
+              className={`relative bg-black rounded-lg overflow-hidden mb-4 ${
+                isFullscreen
+                  ? 'fixed inset-0 z-50 rounded-none flex items-center justify-center'
+                  : 'aspect-video'
+              }`}
+            >
+              <div className={`${isFullscreen ? 'w-full h-full max-h-screen' : 'w-full h-full'} relative`}>
+                <VideoPlayer
+                  videoState={roomState.video}
+                  onPlay={handlePlayerPlay}
+                  onPause={handlePlayerPause}
+                  onSeek={handlePlayerSeek}
+                  onRateChange={handlePlayerRateChange}
+                  onVolumeChange={handlePlayerVolumeChange}
+                  onMuteChange={handlePlayerMuteChange}
+                  onError={handlePlayerError}
+                />
+                <SubtitleOverlay
+                  primary={subtitleCues.primary}
+                  secondary={subtitleCues.secondary}
+                />
+              </div>
+              {isFullscreen && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleFullscreenClick}
+                  className="absolute top-4 right-4 bg-black/50 hover:bg-black/70 text-white z-10"
+                  aria-label="Exit fullscreen"
+                >
+                  <Minimize className="h-5 w-5" />
+                </Button>
+              )}
             </div>
 
             <div className="mb-4">
@@ -539,13 +644,32 @@ export function Room() {
                     <option value={2}>2x</option>
                   </select>
                 </div>
-                {roomState.video?.videoType === 'youtube' && (
+                {subtitlesEnabled && roomState.video?.videoType === 'youtube' && (
+                  <SubtitleMenu
+                    selectedLanguages={selectedLanguages}
+                    languageStates={languageStates}
+                    onToggleLanguage={toggleLanguage}
+                  />
+                )}
+                {isFullscreenSupported && (
                   <Button
-                    variant={roomState.video?.captionsEnabled ? 'default' : 'outline'}
+                    variant="outline"
                     size="sm"
-                    onClick={handleToggleCaptions}
+                    onClick={handleFullscreenClick}
+                    className="ml-auto"
+                    aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
                   >
-                    CC {roomState.video?.captionsEnabled ? 'On' : 'Off'}
+                    {isFullscreen ? (
+                      <>
+                        <Minimize className="h-4 w-4 mr-1.5" />
+                        Exit Fullscreen
+                      </>
+                    ) : (
+                      <>
+                        <Maximize className="h-4 w-4 mr-1.5" />
+                        Fullscreen
+                      </>
+                    )}
                   </Button>
                 )}
               </div>
@@ -608,6 +732,16 @@ export function Room() {
         </div>
 
         <ReactionOverlay reactions={reactions} />
+
+        {/* iOS fullscreen warning toast */}
+        {iosWarning && (
+          <Toast
+            message={iosWarning}
+            type="warning"
+            duration={5000}
+            onClose={() => setIosWarning(null)}
+          />
+        )}
 
         {/* Disconnection overlay */}
         {isDisconnected && (
