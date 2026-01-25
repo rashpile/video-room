@@ -140,6 +140,8 @@ Available image tags:
 |----------|---------|-------------|
 | `PORT` | `3001` | Server port (also update the port mapping) |
 | `YOUTUBE_API_KEY` | - | YouTube Data API v3 key for search |
+| `SUBTITLE_URL` | - | Base URL for external subtitle API |
+| `PAKO_SERVICES_KEY` | - | API key for external subtitle service |
 | `NODE_ENV` | `production` | Environment mode |
 
 ## Environment Variables

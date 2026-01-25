@@ -87,6 +87,8 @@ export function useSubtitles(videoId: string | null): UseSubtitlesReturn {
             }))
           })
           .catch((err) => {
+            // Remove from fetchedRef to allow retry on next toggle
+            fetchedRef.current.delete(`${videoId}-${lang}`)
             setLanguageStates((prev) => ({
               ...prev,
               [lang]: { cues: [], loading: false, error: err.message },

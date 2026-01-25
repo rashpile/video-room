@@ -12,16 +12,25 @@ interface ToastProps {
 export function Toast({ message, type = 'info', duration = 5000, onClose }: ToastProps) {
   const [isVisible, setIsVisible] = useState(true)
   const onCloseRef = useRef(onClose)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   onCloseRef.current = onClose
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    timerRef.current = setTimeout(() => {
       setIsVisible(false)
       setTimeout(() => onCloseRef.current(), 300) // Allow exit animation
     }, duration)
 
-    return () => clearTimeout(timer)
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
   }, [duration])
+
+  const handleClose = () => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    setIsVisible(false)
+    setTimeout(onClose, 300)
+  }
 
   return (
     <div
@@ -36,10 +45,7 @@ export function Toast({ message, type = 'info', duration = 5000, onClose }: Toas
       {type === 'warning' && <AlertTriangle className="h-5 w-5 flex-shrink-0" />}
       <span className="text-sm">{message}</span>
       <button
-        onClick={() => {
-          setIsVisible(false)
-          setTimeout(onClose, 300)
-        }}
+        onClick={handleClose}
         className="ml-2 p-1 rounded hover:bg-white/20 transition-colors"
         aria-label="Close"
       >
