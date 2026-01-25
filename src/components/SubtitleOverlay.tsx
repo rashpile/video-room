@@ -15,7 +15,7 @@ export function SubtitleOverlay({ primary, secondary }: SubtitleOverlayProps) {
       {secondary && (
         <div className="flex justify-center px-4">
           <div
-            className="bg-black/70 px-3 py-1.5 rounded text-zinc-400 text-sm text-center max-w-[80%]"
+            className="bg-black/70 px-3 py-1.5 rounded text-zinc-400 text-sm text-center max-w-[95%]"
             style={{
               textShadow: '1px 1px 2px rgba(0,0,0,0.8), -1px -1px 2px rgba(0,0,0,0.8)',
             }}
@@ -32,7 +32,7 @@ export function SubtitleOverlay({ primary, secondary }: SubtitleOverlayProps) {
       {primary && (
         <div className="flex justify-center px-4">
           <div
-            className="bg-black/70 px-4 py-2 rounded text-white text-lg text-center max-w-[80%]"
+            className="bg-black/70 px-4 py-2 rounded text-white text-lg text-center max-w-[95%]"
             style={{
               textShadow: '1px 1px 2px rgba(0,0,0,0.8), -1px -1px 2px rgba(0,0,0,0.8)',
             }}
