@@ -40,13 +40,13 @@ Build React component to render subtitles positioned over video.
 
 Build closed captions button with language selection dropdown.
 
-- [ ] Create `src/components/SubtitleMenu.tsx` with CC button that toggles dropdown menu
-- [ ] Display three language options: English (en), Russian (ru), Romanian (ro) as checkboxes
-- [ ] Limit selection to max 2 languages - disable unchecked options when 2 are selected
-- [ ] Show loading spinner next to language while fetching subtitles
-- [ ] Show "unavailable" indicator if subtitles failed to load for a language
-- [ ] Close menu when clicking outside or pressing Escape
-- [ ] Use shadcn/ui DropdownMenu or Popover component for consistent styling
+- [x] Create `src/components/SubtitleMenu.tsx` with CC button that toggles dropdown menu
+- [x] Display three language options: English (en), Russian (ru), Romanian (ro) as checkboxes
+- [x] Limit selection to max 2 languages - disable unchecked options when 2 are selected
+- [x] Show loading spinner next to language while fetching subtitles
+- [x] Show "unavailable" indicator if subtitles failed to load for a language
+- [x] Close menu when clicking outside or pressing Escape
+- [x] Use shadcn/ui DropdownMenu or Popover component for consistent styling
 
 ### Task 5: Implement custom fullscreen mode
 
