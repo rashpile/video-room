@@ -19,11 +19,11 @@ Add server endpoint to proxy subtitle requests to external API, keeping API key 
 
 Build client-side utilities to parse VTT format and manage subtitle state.
 
-- [ ] Create `src/lib/vtt-parser.ts` with function to parse VTT string into array of cues: `{ startTime: number, endTime: number, text: string }`
-- [ ] Handle VTT format: skip header, parse timestamps (HH:MM:SS.mmm --> HH:MM:SS.mmm), extract text between timestamps
-- [ ] Create `src/hooks/useSubtitles.ts` hook that manages: selected languages (max 2), fetched cues per language, loading/error states
-- [ ] Add function `getCurrentCues(currentTime: number)` that returns active cues for each selected language
-- [ ] Export hook with: `{ selectedLanguages, toggleLanguage, cues, loading, error, getCurrentCues }`
+- [x] Create `src/lib/vtt-parser.ts` with function to parse VTT string into array of cues: `{ startTime: number, endTime: number, text: string }`
+- [x] Handle VTT format: skip header, parse timestamps (HH:MM:SS.mmm --> HH:MM:SS.mmm), extract text between timestamps
+- [x] Create `src/hooks/useSubtitles.ts` hook that manages: selected languages (max 2), fetched cues per language, loading/error states
+- [x] Add function `getCurrentCues(currentTime: number)` that returns active cues for each selected language
+- [x] Export hook with: `{ selectedLanguages, toggleLanguage, cues, loading, error, getCurrentCues }`
 
 ### Task 3: Create subtitle overlay component
 
