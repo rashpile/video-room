@@ -9,6 +9,7 @@ tmp
 .env
 .env.local
 .env.*.local
+.claude/commands/local
 
 # Logs
 *.log
