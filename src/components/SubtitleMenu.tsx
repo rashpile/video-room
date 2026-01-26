@@ -12,8 +12,10 @@ interface SubtitleMenuProps {
 
 const LANGUAGES: { code: SubtitleLanguage; label: string }[] = [
   { code: 'en', label: 'English' },
-  { code: 'ru', label: 'Russian' },
+  { code: 'de', label: 'German' },
   { code: 'ro', label: 'Romanian' },
+  { code: 'ru', label: 'Russian' },
+  { code: 'uk', label: 'Ukrainian' },
 ]
 
 const MAX_LANGUAGES = 2

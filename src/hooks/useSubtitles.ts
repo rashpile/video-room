@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { parseVTT, type SubtitleCue } from '@/lib/vtt-parser'
 
-export type SubtitleLanguage = 'en' | 'ru' | 'ro'
+export type SubtitleLanguage = 'en' | 'ru' | 'ro' | 'uk' | 'de'
 
 export interface SubtitleState {
   cues: SubtitleCue[]
@@ -38,6 +38,8 @@ export function useSubtitles(videoId: string | null): UseSubtitlesReturn {
     en: { cues: [], loading: false, error: null },
     ru: { cues: [], loading: false, error: null },
     ro: { cues: [], loading: false, error: null },
+    uk: { cues: [], loading: false, error: null },
+    de: { cues: [], loading: false, error: null },
   })
 
   const fetchedRef = useRef<Set<string>>(new Set())
@@ -53,6 +55,8 @@ export function useSubtitles(videoId: string | null): UseSubtitlesReturn {
         en: { cues: [], loading: false, error: null },
         ru: { cues: [], loading: false, error: null },
         ro: { cues: [], loading: false, error: null },
+        uk: { cues: [], loading: false, error: null },
+        de: { cues: [], loading: false, error: null },
       })
     }
   }, [videoId])

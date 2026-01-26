@@ -268,9 +268,9 @@ app.get('/api/subtitles', async (req, res) => {
   }
 
   // Validate lang against allowed values
-  const allowedLangs = ['en', 'ru', 'ro']
+  const allowedLangs = ['en', 'ru', 'ro', 'uk', 'de']
   if (!allowedLangs.includes(lang)) {
-    res.status(400).json({ error: 'Invalid language code. Supported: en, ru, ro' })
+    res.status(400).json({ error: 'Invalid language code. Supported: en, ru, ro, uk, de' })
     return
   }
 
