@@ -80,6 +80,14 @@ docker compose down
 
 The application will be available at http://localhost:3001
 
+The Compose file mounts `./config.yaml` into the container (read-only) at
+`/app/config.yaml` and sets `CONFIG_PATH` accordingly, so admin users are picked up at
+startup. Create it from the template before running:
+
+```bash
+cp config.example.yaml config.yaml   # then edit the admins list
+```
+
 ### Using Docker Directly
 
 Build and run the container manually:
@@ -142,6 +150,7 @@ Available image tags:
 | `YOUTUBE_API_KEY` | - | YouTube Data API v3 key for search |
 | `SUBTITLE_URL` | - | Base URL for external subtitle API |
 | `PAKO_SERVICES_KEY` | - | API key for external subtitle service |
+| `CONFIG_PATH` | `./config.yaml` | Path to the admin config file (mounted via volume in Compose) |
 | `NODE_ENV` | `production` | Environment mode |
 
 ## Environment Variables
@@ -152,6 +161,34 @@ Available image tags:
 | `YOUTUBE_API_KEY` | No | - | YouTube Data API v3 key. When set, enables in-app YouTube search. When not set, search is hidden and users must provide video IDs directly. |
 | `SUBTITLE_URL` | No | - | Base URL for external subtitle API. When set with `PAKO_SERVICES_KEY`, enables subtitle fetching for videos. |
 | `PAKO_SERVICES_KEY` | No | - | API key for the external subtitle service. Required together with `SUBTITLE_URL`. |
+| `CONFIG_PATH` | No | `./config.yaml` | Path to the YAML config file (see Admin Users). |
+| `DEV_USER_EMAIL` | No | - | Local-dev fallback for the `X-User-Email` identity header. |
+| `DEV_USER_USERNAME` | No | - | Local-dev fallback for the `X-User-Username` identity header. |
+
+## Admin Users
+
+Admins are listed in a YAML config file (`config.yaml`, gitignored — copy
+`config.example.yaml` to start). Override the path with `CONFIG_PATH`.
+
+```yaml
+admins:
+  - someone@example.com
+```
+
+Identity is read from the `X-User-Email` and `X-User-Username` request headers,
+which a reverse proxy / auth gateway is expected to inject in production. A user whose
+`X-User-Email` matches an entry in `admins` becomes an admin and can:
+
+- appear highlighted (golden) in the participant list,
+- lock/unlock playback control (when locked, non-admins may only adjust their own volume),
+- kick participants (kicked users are blocked from rejoining that room while it exists).
+
+Authenticated users (those with `X-User-Username`) skip the name prompt and use that
+username as their display name. Volume and mute are per-user and never synced.
+
+**Local development:** browsers cannot set these headers on WebSocket handshakes, so set
+`DEV_USER_EMAIL` / `DEV_USER_USERNAME` to simulate an identity, or run without them to
+join as an anonymous guest.
 
 ### Setting Environment Variables
 

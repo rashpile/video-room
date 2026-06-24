@@ -11,6 +11,9 @@ tmp
 .env.*.local
 .claude/commands/local
 
+# App config (use config.example.yaml as a template)
+config.yaml
+
 # Logs
 *.log
 npm-debug.log*

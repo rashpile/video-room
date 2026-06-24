@@ -19,8 +19,6 @@ function createDefaultVideoState(): VideoState {
     isPlaying: false,
     currentTime: 0,
     playbackRate: 1,
-    volume: 100,
-    muted: false,
     captionsEnabled: false,
     lastUpdateTs: Date.now(),
   }
@@ -56,6 +54,9 @@ export function createRoom(options: CreateRoomOptions = {}): RoomState {
     hostClientId: null,
     participants: [],
     video,
+    controlLocked: false,
+    blockedEmails: new Set(),
+    blockedClientIds: new Set(),
     expiresAt: null,
     ttlTimer: null,
   }
@@ -141,7 +142,8 @@ export function cancelTTL(roomId: string): void {
 export function addParticipant(
   roomId: string,
   clientId: string,
-  name: string
+  name: string,
+  identity: { email: string | null; isAdmin: boolean } = { email: null, isAdmin: false }
 ): { success: boolean; reason?: string } {
   const room = rooms.get(roomId)
   if (!room) return { success: false, reason: 'Room not found' }
@@ -150,6 +152,8 @@ export function addParticipant(
   const existing = room.state.participants.find((p) => p.clientId === clientId)
   if (existing) {
     existing.name = name
+    existing.email = identity.email
+    existing.isAdmin = identity.isAdmin
     existing.lastSeen = Date.now()
     return { success: true }
   }
@@ -162,6 +166,8 @@ export function addParticipant(
   room.state.participants.push({
     clientId,
     name,
+    email: identity.email,
+    isAdmin: identity.isAdmin,
     lastSeen: Date.now(),
   })
 
@@ -232,4 +238,46 @@ export function getParticipants(roomId: string) {
 export function isHost(roomId: string, clientId: string): boolean {
   const room = rooms.get(roomId)
   return room?.state.hostClientId === clientId
+}
+
+export function isControlLocked(roomId: string): boolean {
+  const room = rooms.get(roomId)
+  return room?.state.controlLocked ?? false
+}
+
+export function setControlLock(roomId: string, locked: boolean): boolean {
+  const room = rooms.get(roomId)
+  if (!room) return false
+  room.state.controlLocked = locked
+  return true
+}
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase()
+}
+
+/**
+ * Blocks a participant from rejoining: by email when authenticated, otherwise
+ * best-effort by clientId (a reconnect yields a new id, so this is weak for guests).
+ */
+export function blockParticipant(roomId: string, clientId: string, email: string | null): void {
+  const room = rooms.get(roomId)
+  if (!room) return
+  if (email) {
+    room.state.blockedEmails.add(normalizeEmail(email))
+  } else {
+    room.state.blockedClientIds.add(clientId)
+  }
+}
+
+export function isBlocked(roomId: string, clientId: string, email: string | null): boolean {
+  const room = rooms.get(roomId)
+  if (!room) return false
+  if (email && room.state.blockedEmails.has(normalizeEmail(email))) return true
+  return room.state.blockedClientIds.has(clientId)
+}
+
+export function getParticipant(roomId: string, clientId: string) {
+  const room = rooms.get(roomId)
+  return room?.state.participants.find((p) => p.clientId === clientId)
 }

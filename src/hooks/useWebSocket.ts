@@ -16,6 +16,8 @@ interface RoomState {
   clientId: string | null
   roomId: string | null
   isHost: boolean
+  isAdmin: boolean
+  controlLocked: boolean
   participants: ParticipantInfo[]
   video: VideoStateInfo | null
 }
@@ -34,6 +36,8 @@ interface UseWebSocketReturn {
   leave: () => void
   sendAction: (action: ClientMessage) => void
   sendReaction: (emoji: string) => void
+  setControlLock: (locked: boolean) => void
+  kick: (targetClientId: string) => void
   requestState: () => void
   retry: () => void
 }
@@ -57,6 +61,8 @@ export function useWebSocket(
     clientId: null,
     roomId: null,
     isHost: false,
+    isAdmin: false,
+    controlLocked: false,
     participants: [],
     video: null,
   })
@@ -78,6 +84,8 @@ export function useWebSocket(
               clientId: msg.clientId,
               roomId: msg.roomId,
               isHost: msg.isHost,
+              isAdmin: msg.isAdmin,
+              controlLocked: msg.controlLocked,
               participants: msg.participants,
               video: msg.video,
             })
@@ -122,6 +130,13 @@ export function useWebSocket(
                 ...p,
                 isHost: p.clientId === msg.hostClientId,
               })),
+            }))
+            break
+
+          case 'controlLockChanged':
+            setRoomState((prev) => ({
+              ...prev,
+              controlLocked: msg.locked,
             }))
             break
 
@@ -228,6 +243,8 @@ export function useWebSocket(
       clientId: null,
       roomId: null,
       isHost: false,
+      isAdmin: false,
+      controlLocked: false,
       participants: [],
       video: null,
     })
@@ -236,6 +253,20 @@ export function useWebSocket(
   const sendReaction = useCallback(
     (emoji: string) => {
       send({ type: 'reaction', emoji })
+    },
+    [send]
+  )
+
+  const setControlLock = useCallback(
+    (locked: boolean) => {
+      send({ type: 'setControlLock', locked })
+    },
+    [send]
+  )
+
+  const kick = useCallback(
+    (targetClientId: string) => {
+      send({ type: 'kick', targetClientId })
     },
     [send]
   )
@@ -287,6 +318,8 @@ export function useWebSocket(
     leave,
     sendAction: send,
     sendReaction,
+    setControlLock,
+    kick,
     requestState,
     retry,
   }

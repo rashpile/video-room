@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
-import { Maximize, Minimize } from 'lucide-react'
+import { Maximize, Minimize, Lock, Unlock, UserX, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -24,7 +24,7 @@ import { detectVideoType } from '@/lib/videoUtils'
 
 type RoomStatus = 'loading' | 'need-name' | 'need-passcode' | 'joining' | 'ready' | 'error'
 
-type ErrorType = 'invalid-room' | 'room-full' | 'wrong-passcode' | 'connection-failed' | 'unknown'
+type ErrorType = 'invalid-room' | 'room-full' | 'wrong-passcode' | 'connection-failed' | 'kicked' | 'unknown'
 
 interface RoomInfo {
   hasPasscode: boolean
@@ -53,6 +53,11 @@ function getErrorDetails(errorType: ErrorType, errorMessage?: string): { title: 
         title: 'Connection Failed',
         description: 'Unable to connect to the room server. Please check your internet connection and try again.',
       }
+    case 'kicked':
+      return {
+        title: 'Removed from Room',
+        description: 'An admin has removed you from this room. You cannot rejoin while the room is active.',
+      }
     default:
       return {
         title: 'Something Went Wrong',
@@ -71,6 +76,8 @@ function classifyErrorByCode(code: string | null): ErrorType {
       return 'wrong-passcode'
     case 'CONNECTION_FAILED':
       return 'connection-failed'
+    case 'KICKED':
+      return 'kicked'
     default:
       return 'unknown'
   }
@@ -129,6 +136,9 @@ export function Room() {
   const [error, setError] = useState<string | null>(null)
   const [errorType, setErrorType] = useState<ErrorType>('unknown')
   const [displayName, setDisplayName] = useState('')
+  // Identity from the auth proxy (X-User-*). authenticated users skip the name form.
+  const [authChecked, setAuthChecked] = useState(false)
+  const [authenticated, setAuthenticated] = useState(false)
   const [passcode, setPasscode] = useState('')
   const [passcodeError, setPasscodeError] = useState<string | null>(null)
   const [isValidating, setIsValidating] = useState(false)
@@ -150,8 +160,18 @@ export function Room() {
     leave,
     sendAction,
     sendReaction,
+    setControlLock,
+    kick,
     retry,
   } = useWebSocket(addReaction)
+
+  // Per-user local volume/mute (never synced across the room)
+  const [localVolume, setLocalVolume] = useState(100)
+  const [localMuted, setLocalMuted] = useState(false)
+
+  // Derived: this user is an admin / playback is locked for this user
+  const isAdmin = roomState.isAdmin
+  const controlsLockedForMe = roomState.controlLocked && !isAdmin
 
   // Current video time for subtitle synchronization
   const [currentVideoTime, setCurrentVideoTime] = useState(0)
@@ -244,6 +264,33 @@ export function Room() {
       })
   }, [roomId])
 
+  // Resolve identity from the auth proxy. Authenticated users skip the name form.
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/me')
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return
+        if (data.authenticated && typeof data.username === 'string' && data.username) {
+          // Username from header: use it as the display name and auto-join
+          setAuthenticated(true)
+          setDisplayName(data.username)
+        } else if (typeof data.email === 'string' && data.email) {
+          // No username, but we have an email: prefill the name field with it
+          setDisplayName(data.email)
+        }
+      })
+      .catch(() => {
+        /* treat as anonymous */
+      })
+      .finally(() => {
+        if (!cancelled) setAuthChecked(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   // Check if subtitle service is available
   useEffect(() => {
     fetch('/api/subtitles/status')
@@ -251,6 +298,16 @@ export function Room() {
       .then((data) => setSubtitlesEnabled(data.enabled === true))
       .catch(() => setSubtitlesEnabled(false))
   }, [])
+
+  // If kicked by an admin, stop reconnecting and show the removed-from-room screen
+  useEffect(() => {
+    if (wsError?.code === 'KICKED') {
+      leave()
+      setError(wsError.message)
+      setErrorType('kicked')
+      setStatus('error')
+    }
+  }, [wsError, leave])
 
   // Watch WebSocket status to update room status
   useEffect(() => {
@@ -268,8 +325,8 @@ export function Room() {
     }
   }, [status, wsStatus, roomState.roomId, wsError])
 
-  async function handleNameSubmit() {
-    if (!displayName.trim()) return
+  const startJoin = useCallback(async (name: string) => {
+    if (!name.trim()) return
 
     if (roomInfo?.hasPasscode) {
       // If passcode was provided via state/URL, try to use it directly
@@ -277,7 +334,7 @@ export function Room() {
         try {
           await validatePasscode(roomId!, initialPasscode)
           setStatus('joining')
-          join(roomId!, displayName, initialPasscode)
+          join(roomId!, name, initialPasscode)
         } catch (err) {
           // Passcode from state/URL was invalid, show passcode form with error
           setStatus('need-passcode')
@@ -289,9 +346,26 @@ export function Room() {
     } else {
       // No passcode needed, join directly via WebSocket
       setStatus('joining')
-      join(roomId!, displayName)
+      join(roomId!, name)
     }
+  }, [roomInfo?.hasPasscode, initialPasscode, roomId, join])
+
+  function handleNameSubmit() {
+    void startJoin(displayName)
   }
+
+  // Auto-join authenticated users once room info and identity are known
+  useEffect(() => {
+    if (
+      authChecked &&
+      authenticated &&
+      status === 'need-name' &&
+      roomInfo &&
+      displayName.trim()
+    ) {
+      void startJoin(displayName)
+    }
+  }, [authChecked, authenticated, status, roomInfo, displayName, startJoin])
 
   async function handlePasscodeSubmit() {
     if (!roomId || !passcode) return
@@ -327,6 +401,7 @@ export function Room() {
   }
 
   function handleVideoSubmit() {
+    if (controlsLockedForMe) return
     const result = detectVideoType(videoUrl.trim())
     if (result.type === 'invalid') {
       setVideoError('Invalid URL. Enter a YouTube URL, video ID, or direct video URL (.mp4, .webm, etc.)')
@@ -356,14 +431,6 @@ export function Room() {
 
   const handlePlayerRateChange = useCallback((rate: number) => {
     sendAction({ type: 'action', action: 'setRate', rate })
-  }, [sendAction])
-
-  const handlePlayerVolumeChange = useCallback((volume: number) => {
-    sendAction({ type: 'action', action: 'setVolume', volume })
-  }, [sendAction])
-
-  const handlePlayerMuteChange = useCallback((muted: boolean) => {
-    sendAction({ type: 'action', action: 'setMute', muted })
   }, [sendAction])
 
   const handlePlayerError = useCallback((message: string) => {
@@ -429,6 +496,15 @@ export function Room() {
   }
 
   if (status === 'need-name') {
+    // While checking identity, or for authenticated users (who auto-join), avoid
+    // flashing the manual name form.
+    if (!authChecked || authenticated) {
+      return (
+        <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
+          <p>Joining room...</p>
+        </div>
+      )
+    }
     return (
       <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-8">
         <Card className="w-full max-w-md">
@@ -574,12 +650,13 @@ export function Room() {
               <div className={`${isFullscreen ? 'w-full h-full max-h-screen' : 'w-full h-full'} relative`}>
                 <VideoPlayer
                   videoState={roomState.video}
+                  controlsLocked={controlsLockedForMe}
+                  volume={localVolume}
+                  muted={localMuted}
                   onPlay={handlePlayerPlay}
                   onPause={handlePlayerPause}
                   onSeek={handlePlayerSeek}
                   onRateChange={handlePlayerRateChange}
-                  onVolumeChange={handlePlayerVolumeChange}
-                  onMuteChange={handlePlayerMuteChange}
                   onError={handlePlayerError}
                 />
                 <SubtitleOverlay
@@ -600,6 +677,13 @@ export function Room() {
               )}
             </div>
 
+            {controlsLockedForMe && (
+              <div className="mb-4 flex items-center gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-sm">
+                <Lock className="h-4 w-4 flex-shrink-0" />
+                <span>Playback is locked by an admin. You can still adjust your own volume.</span>
+              </div>
+            )}
+
             <div className="mb-4">
               <div className="flex gap-2">
                 <Input
@@ -612,8 +696,9 @@ export function Room() {
                   }}
                   onKeyDown={(e) => e.key === 'Enter' && handleVideoSubmit()}
                   className="flex-1"
+                  disabled={controlsLockedForMe}
                 />
-                <Button onClick={handleVideoSubmit} disabled={!videoUrl.trim()}>
+                <Button onClick={handleVideoSubmit} disabled={!videoUrl.trim() || controlsLockedForMe}>
                   Load Video
                 </Button>
               </div>
@@ -627,8 +712,9 @@ export function Room() {
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-muted-foreground">Speed:</span>
                   <select
-                    className="bg-background border rounded px-2 py-1 text-sm"
+                    className="bg-background border rounded px-2 py-1 text-sm disabled:opacity-50"
                     value={roomState.video?.playbackRate ?? 1}
+                    disabled={controlsLockedForMe}
                     onChange={(e) => {
                       const rate = parseFloat(e.target.value)
                       sendAction({ type: 'action', action: 'setRate', rate })
@@ -644,6 +730,56 @@ export function Room() {
                     <option value={2}>2x</option>
                   </select>
                 </div>
+
+                {/* Per-user volume (local, never synced) */}
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setLocalMuted((m) => !m)}
+                    aria-label={localMuted ? 'Unmute' : 'Mute'}
+                    className="h-8 w-8"
+                  >
+                    {localMuted || localVolume === 0 ? (
+                      <VolumeX className="h-4 w-4" />
+                    ) : (
+                      <Volume2 className="h-4 w-4" />
+                    )}
+                  </Button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={localMuted ? 0 : localVolume}
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value, 10)
+                      setLocalVolume(v)
+                      setLocalMuted(v === 0)
+                    }}
+                    aria-label="Volume"
+                    className="w-24 accent-amber-400"
+                  />
+                </div>
+
+                {isAdmin && (
+                  <Button
+                    variant={roomState.controlLocked ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setControlLock(!roomState.controlLocked)}
+                  >
+                    {roomState.controlLocked ? (
+                      <>
+                        <Lock className="h-4 w-4 mr-1.5" />
+                        Unlock Control
+                      </>
+                    ) : (
+                      <>
+                        <Unlock className="h-4 w-4 mr-1.5" />
+                        Lock Control
+                      </>
+                    )}
+                  </Button>
+                )}
                 {subtitlesEnabled && roomState.video?.videoType === 'youtube' && (
                   <SubtitleMenu
                     selectedLanguages={selectedLanguages}
@@ -685,29 +821,57 @@ export function Room() {
               </CardHeader>
               <CardContent className="py-2">
                 <ul className="space-y-2">
-                  {roomState.participants.map((p) => (
-                    <li
-                      key={p.clientId}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <span
-                        className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                          p.clientId === roomState.clientId ? 'bg-blue-500' : 'bg-green-500'
-                        }`}
-                      />
-                      <span className={`flex items-center gap-1.5 ${p.clientId === roomState.clientId ? 'font-medium' : ''}`}>
-                        {p.name}
-                        {p.isHost && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                            Host
-                          </span>
+                  {roomState.participants.map((p) => {
+                    const isSelf = p.clientId === roomState.clientId
+                    return (
+                      <li
+                        key={p.clientId}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                            isSelf ? 'bg-blue-500' : 'bg-green-500'
+                          }`}
+                        />
+                        <span
+                          className={`flex items-center gap-1.5 min-w-0 ${
+                            p.isAdmin
+                              ? 'text-amber-300 font-semibold drop-shadow-[0_0_4px_rgba(251,191,36,0.4)]'
+                              : isSelf
+                              ? 'font-medium'
+                              : ''
+                          }`}
+                        >
+                          <span className="truncate" title={p.email ?? undefined}>{p.name}</span>
+                          {p.isAdmin && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-amber-400/25 text-amber-300 border border-amber-400/50">
+                              Admin
+                            </span>
+                          )}
+                          {p.isHost && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                              Host
+                            </span>
+                          )}
+                          {isSelf && (
+                            <span className="text-muted-foreground text-xs">(You)</span>
+                          )}
+                        </span>
+                        {isAdmin && !isSelf && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => kick(p.clientId)}
+                            aria-label={`Kick ${p.name}`}
+                            title={`Kick ${p.name}`}
+                            className="ml-auto h-7 w-7 text-muted-foreground hover:text-destructive"
+                          >
+                            <UserX className="h-4 w-4" />
+                          </Button>
                         )}
-                        {p.clientId === roomState.clientId && (
-                          <span className="text-muted-foreground text-xs">(You)</span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
+                      </li>
+                    )
+                  })}
                 </ul>
               </CardContent>
             </Card>
