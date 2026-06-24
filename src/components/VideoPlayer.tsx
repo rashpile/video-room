@@ -4,23 +4,28 @@ import { DirectVideoPlayer } from './DirectVideoPlayer'
 
 interface VideoPlayerProps {
   videoState: VideoStateInfo | null
+  /** When true, playback controls are locked for this user (admin lock, non-admin viewer) */
+  controlsLocked?: boolean
+  /** Per-user local volume (0-100) */
+  volume?: number
+  /** Per-user local mute state */
+  muted?: boolean
   onPlay?: (time: number) => void
   onPause?: (time: number) => void
   onSeek?: (time: number) => void
   onRateChange?: (rate: number) => void
-  onVolumeChange?: (volume: number) => void
-  onMuteChange?: (muted: boolean) => void
   onError?: (message: string) => void
 }
 
 export function VideoPlayer({
   videoState,
+  controlsLocked = false,
+  volume,
+  muted,
   onPlay,
   onPause,
   onSeek,
   onRateChange,
-  onVolumeChange,
-  onMuteChange,
   onError,
 }: VideoPlayerProps) {
   // Determine which player to render based on video type
@@ -28,42 +33,58 @@ export function VideoPlayer({
   const hasYouTubeVideo = videoType === 'youtube' && videoState?.videoId
   const hasDirectVideo = videoType === 'direct' && videoState?.videoUrl
 
-  // Render YouTube player for YouTube videos
+  let player: React.ReactNode
+
   if (hasYouTubeVideo) {
-    return (
+    player = (
       <YouTubePlayer
         videoState={videoState}
+        volume={volume}
+        muted={muted}
         onPlay={onPlay}
         onPause={onPause}
         onSeek={onSeek}
         onRateChange={onRateChange}
-        onVolumeChange={onVolumeChange}
-        onMuteChange={onMuteChange}
         onError={onError}
       />
     )
-  }
-
-  // Render Direct player for direct video URLs
-  if (hasDirectVideo) {
-    return (
+  } else if (hasDirectVideo) {
+    player = (
       <DirectVideoPlayer
         videoState={videoState}
+        volume={volume}
+        muted={muted}
         onPlay={onPlay}
         onPause={onPause}
         onSeek={onSeek}
         onRateChange={onRateChange}
-        onVolumeChange={onVolumeChange}
-        onMuteChange={onMuteChange}
         onError={onError}
       />
     )
+  } else {
+    // No video state - show placeholder
+    return (
+      <div className="relative w-full h-full bg-muted flex items-center justify-center" style={{ minHeight: '300px' }}>
+        <p className="text-muted-foreground">No video selected</p>
+      </div>
+    )
   }
 
-  // No video state - show placeholder
+  if (!controlsLocked) {
+    return <>{player}</>
+  }
+
+  // When locked, overlay a transparent shield that blocks transport interactions
+  // (play/pause/seek/rate) while still allowing the player to render. Volume is
+  // adjusted via the per-user control outside this overlay.
   return (
-    <div className="relative w-full h-full bg-muted flex items-center justify-center" style={{ minHeight: '300px' }}>
-      <p className="text-muted-foreground">No video selected</p>
+    <div className="relative w-full h-full">
+      {player}
+      <div
+        className="absolute inset-0 z-10 cursor-not-allowed"
+        aria-hidden="true"
+        title="Playback is locked by an admin"
+      />
     </div>
   )
 }

@@ -109,12 +109,14 @@ function getYouTubeError(code: number): { title: string; message: string } {
 
 interface YouTubePlayerProps {
   videoState: VideoStateInfo | null
+  /** Per-user local volume (0-100); applied to the player, never synced */
+  volume?: number
+  /** Per-user local mute state; applied to the player, never synced */
+  muted?: boolean
   onPlay?: (time: number) => void
   onPause?: (time: number) => void
   onSeek?: (time: number) => void
   onRateChange?: (rate: number) => void
-  onVolumeChange?: (volume: number) => void
-  onMuteChange?: (muted: boolean) => void
   onError?: (message: string) => void
 }
 
@@ -176,12 +178,12 @@ interface ErrorState {
 
 export function YouTubePlayer({
   videoState,
+  volume,
+  muted,
   onPlay,
   onPause,
   onSeek,
   onRateChange,
-  onVolumeChange,
-  onMuteChange,
   onError,
 }: YouTubePlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -209,8 +211,6 @@ export function YouTubePlayer({
   // Initialize YouTube player
   useEffect(() => {
     let mounted = true
-    let lastVolume = 100
-    let lastMuted = false
     let lastRate = 1
 
     async function initPlayer() {
@@ -268,20 +268,6 @@ export function YouTubePlayer({
                 }
                 lastKnownTime.current = currentTime
 
-                // Check for volume changes
-                const currentVolume = player.getVolume()
-                if (currentVolume !== lastVolume) {
-                  lastVolume = currentVolume
-                  onVolumeChange?.(currentVolume)
-                }
-
-                // Check for mute changes
-                const currentMuted = player.isMuted()
-                if (currentMuted !== lastMuted) {
-                  lastMuted = currentMuted
-                  onMuteChange?.(currentMuted)
-                }
-
                 // Check for playback rate changes
                 const currentRate = player.getPlaybackRate()
                 if (currentRate !== lastRate) {
@@ -328,7 +314,7 @@ export function YouTubePlayer({
         playerRef.current = null
       }
     }
-  }, [handleError, onPause, onPlay, onSeek, onVolumeChange, onMuteChange, onRateChange])
+  }, [handleError, onPause, onPlay, onSeek, onRateChange])
 
   // Sync video state to player
   useEffect(() => {
@@ -374,27 +360,19 @@ export function YouTubePlayer({
     }, 300)
   }, [isReady, videoState?.isPlaying, videoState?.videoId])
 
-  // Sync volume and mute
+  // Apply per-user local volume/mute (not synced across the room)
   useEffect(() => {
     if (!isReady || !playerRef.current) return
-
     const player = playerRef.current
 
-    if (videoState?.muted !== undefined) {
-      if (videoState.muted && !player.isMuted()) {
-        player.mute()
-      } else if (!videoState.muted && player.isMuted()) {
-        player.unMute()
-      }
+    if (typeof volume === 'number' && Math.round(player.getVolume()) !== Math.round(volume)) {
+      player.setVolume(volume)
     }
-
-    if (
-      videoState?.volume !== undefined &&
-      player.getVolume() !== videoState.volume
-    ) {
-      player.setVolume(videoState.volume)
+    if (typeof muted === 'boolean') {
+      if (muted && !player.isMuted()) player.mute()
+      else if (!muted && player.isMuted()) player.unMute()
     }
-  }, [isReady, videoState?.volume, videoState?.muted])
+  }, [isReady, volume, muted])
 
   // Sync playback rate
   useEffect(() => {

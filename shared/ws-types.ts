@@ -46,18 +46,6 @@ export interface SetRateAction {
   rate: number
 }
 
-export interface SetVolumeAction {
-  type: 'action'
-  action: 'setVolume'
-  volume: number
-}
-
-export interface SetMuteAction {
-  type: 'action'
-  action: 'setMute'
-  muted: boolean
-}
-
 export interface SetCaptionsAction {
   type: 'action'
   action: 'setCaptions'
@@ -81,8 +69,6 @@ export type ActionMessage =
   | PauseAction
   | SeekAction
   | SetRateAction
-  | SetVolumeAction
-  | SetMuteAction
   | SetCaptionsAction
   | SetVideoAction
   | SetVideoUrlAction
@@ -92,19 +78,35 @@ export interface ReactionMessage {
   emoji: string
 }
 
+// Admin-only: lock/unlock playback control for the room
+export interface SetControlLockMessage {
+  type: 'setControlLock'
+  locked: boolean
+}
+
+// Admin-only: kick a participant from the room
+export interface KickMessage {
+  type: 'kick'
+  targetClientId: string
+}
+
 export type ClientMessage =
   | JoinMessage
   | LeaveMessage
   | RequestStateMessage
   | ActionMessage
   | ReactionMessage
+  | SetControlLockMessage
+  | KickMessage
 
 // ============= Server -> Client Messages =============
 
 export interface ParticipantInfo {
   clientId: string
   name: string
+  email: string | null
   isHost: boolean
+  isAdmin: boolean
 }
 
 export type VideoType = 'youtube' | 'direct' | null
@@ -116,8 +118,6 @@ export interface VideoStateInfo {
   isPlaying: boolean
   currentTime: number
   playbackRate: number
-  volume: number
-  muted: boolean
   captionsEnabled: boolean
   lastUpdateTs: number
 }
@@ -129,6 +129,8 @@ export interface JoinedMessage {
   participants: ParticipantInfo[]
   video: VideoStateInfo
   isHost: boolean
+  isAdmin: boolean
+  controlLocked: boolean
 }
 
 export interface StateUpdateMessage {
@@ -151,6 +153,11 @@ export interface HostChangedMessage {
   hostClientId: string
 }
 
+export interface ControlLockChangedMessage {
+  type: 'controlLockChanged'
+  locked: boolean
+}
+
 export interface ReactionBroadcastMessage {
   type: 'reactionBroadcast'
   clientId: string
@@ -170,6 +177,7 @@ export type ServerMessage =
   | ParticipantJoinedMessage
   | ParticipantLeftMessage
   | HostChangedMessage
+  | ControlLockChangedMessage
   | ReactionBroadcastMessage
   | ErrorMessage
 
@@ -181,6 +189,9 @@ export const ErrorCodes = {
   INVALID_PASSCODE: 'INVALID_PASSCODE',
   NOT_IN_ROOM: 'NOT_IN_ROOM',
   INVALID_MESSAGE: 'INVALID_MESSAGE',
+  NOT_ADMIN: 'NOT_ADMIN',
+  CONTROL_LOCKED: 'CONTROL_LOCKED',
+  KICKED: 'KICKED',
 } as const
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes]
@@ -217,6 +228,12 @@ export function isValidClientMessage(data: unknown): data is ClientMessage {
       return typeof msg.emoji === 'string' &&
         (REACTION_EMOJIS as readonly string[]).includes(msg.emoji)
 
+    case 'setControlLock':
+      return typeof msg.locked === 'boolean'
+
+    case 'kick':
+      return typeof msg.targetClientId === 'string' && msg.targetClientId.length > 0
+
     default:
       return false
   }
@@ -236,12 +253,6 @@ function isValidAction(msg: Record<string, unknown>): boolean {
         typeof msg.rate === 'number' &&
         [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].includes(msg.rate)
       )
-    case 'setVolume':
-      return (
-        typeof msg.volume === 'number' && msg.volume >= 0 && msg.volume <= 100
-      )
-    case 'setMute':
-      return typeof msg.muted === 'boolean'
     case 'setCaptions':
       return typeof msg.enabled === 'boolean'
     case 'setVideo':

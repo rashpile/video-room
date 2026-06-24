@@ -19,7 +19,11 @@ import {
   handleConnection,
   handleMessage,
   handleClose,
+  resolveIdentity,
 } from './ws-handler.js'
+import { loadConfig } from './config.js'
+
+loadConfig()
 
 const app = express()
 const server = createServer(app)
@@ -50,8 +54,8 @@ app.use(express.json())
 
 const wss = new WebSocketServer({ server, path: '/ws' })
 
-wss.on('connection', (ws: WebSocket) => {
-  handleConnection(ws)
+wss.on('connection', (ws: WebSocket, request) => {
+  handleConnection(ws, request)
 
   ws.on('message', (data: Buffer) => {
     handleMessage(ws, data)
@@ -69,6 +73,17 @@ wss.on('connection', (ws: WebSocket) => {
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' })
+})
+
+// Report the caller's proxy-derived identity and admin status (for client UX)
+app.get('/api/me', (req, res) => {
+  const { email, username, isAdmin } = resolveIdentity(req.headers)
+  res.json({
+    authenticated: !!username,
+    email,
+    username,
+    isAdmin,
+  })
 })
 
 // Create a new room

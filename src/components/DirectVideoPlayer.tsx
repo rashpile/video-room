@@ -48,12 +48,14 @@ function getVideoError(error: MediaError | null): { title: string; message: stri
 
 interface DirectVideoPlayerProps {
   videoState: VideoStateInfo | null
+  /** Per-user local volume (0-100); applied to the element, never synced */
+  volume?: number
+  /** Per-user local mute state; applied to the element, never synced */
+  muted?: boolean
   onPlay?: (time: number) => void
   onPause?: (time: number) => void
   onSeek?: (time: number) => void
   onRateChange?: (rate: number) => void
-  onVolumeChange?: (volume: number) => void
-  onMuteChange?: (muted: boolean) => void
   onError?: (message: string) => void
 }
 
@@ -64,12 +66,12 @@ interface ErrorState {
 
 export function DirectVideoPlayer({
   videoState,
+  volume,
+  muted,
   onPlay,
   onPause,
   onSeek,
   onRateChange,
-  onVolumeChange,
-  onMuteChange,
   onError,
 }: DirectVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -158,12 +160,6 @@ export function DirectVideoPlayer({
       onRateChange?.(video.playbackRate)
     }
 
-    const handleVolumeChange = () => {
-      if (internalActionCount.current > 0) return
-      onVolumeChange?.(Math.round(video.volume * 100))
-      onMuteChange?.(video.muted)
-    }
-
     const handleCanPlay = () => {
       setIsLoading(false)
       setError(null) // Clear any previous error on successful load
@@ -182,8 +178,6 @@ export function DirectVideoPlayer({
       if (videoState) {
         video.currentTime = videoState.currentTime
         video.playbackRate = videoState.playbackRate
-        video.volume = videoState.volume / 100
-        video.muted = videoState.muted
 
         if (videoState.isPlaying) {
           video.play().catch(() => {
@@ -198,7 +192,6 @@ export function DirectVideoPlayer({
     video.addEventListener('seeking', handleSeeking)
     video.addEventListener('timeupdate', handleTimeUpdate)
     video.addEventListener('ratechange', handleRateChange)
-    video.addEventListener('volumechange', handleVolumeChange)
     video.addEventListener('canplay', handleCanPlay)
     video.addEventListener('waiting', handleWaiting)
     video.addEventListener('playing', handlePlaying)
@@ -211,14 +204,13 @@ export function DirectVideoPlayer({
       video.removeEventListener('seeking', handleSeeking)
       video.removeEventListener('timeupdate', handleTimeUpdate)
       video.removeEventListener('ratechange', handleRateChange)
-      video.removeEventListener('volumechange', handleVolumeChange)
       video.removeEventListener('canplay', handleCanPlay)
       video.removeEventListener('waiting', handleWaiting)
       video.removeEventListener('playing', handlePlaying)
       video.removeEventListener('loadedmetadata', handleLoadedMetadata)
       video.removeEventListener('error', handleVideoError)
     }
-  }, [onPlay, onPause, onSeek, onRateChange, onVolumeChange, onMuteChange, handleVideoError, videoState])
+  }, [onPlay, onPause, onSeek, onRateChange, handleVideoError, videoState])
 
   // Sync playback state (play/pause) from server
   useEffect(() => {
@@ -252,40 +244,18 @@ export function DirectVideoPlayer({
     }
   }, [videoState?.isPlaying, videoState?.videoUrl])
 
-  // Sync volume and mute from server
+  // Apply per-user local volume/mute (not synced across the room)
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
-
-    internalActionCount.current++
-    let decremented = false
-
-    if (videoState?.muted !== undefined && video.muted !== videoState.muted) {
-      video.muted = videoState.muted
+    if (typeof volume === 'number') {
+      const target = volume / 100
+      if (Math.abs(video.volume - target) > 0.01) video.volume = target
     }
-
-    if (videoState?.volume !== undefined) {
-      const targetVolume = videoState.volume / 100
-      if (Math.abs(video.volume - targetVolume) > 0.01) {
-        video.volume = targetVolume
-      }
+    if (typeof muted === 'boolean' && video.muted !== muted) {
+      video.muted = muted
     }
-
-    const timeoutId = setTimeout(() => {
-      if (!decremented) {
-        decremented = true
-        internalActionCount.current--
-      }
-    }, 100)
-
-    return () => {
-      clearTimeout(timeoutId)
-      if (!decremented) {
-        decremented = true
-        internalActionCount.current--
-      }
-    }
-  }, [videoState?.volume, videoState?.muted])
+  }, [volume, muted])
 
   // Sync playback rate from server
   useEffect(() => {

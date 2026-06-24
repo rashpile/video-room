@@ -1,0 +1,7 @@
+# Application configuration.
+# Copy to config.yaml (gitignored) and edit. Override path with CONFIG_PATH.
+
+# Admin users, matched against the X-User-Email header (case-insensitive).
+# Admins are highlighted in the participant list and can lock playback and kick users.
+admins:
+  - kkk@gmail.com
