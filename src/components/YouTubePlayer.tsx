@@ -327,7 +327,15 @@ export function YouTubePlayer({
       clearError()
       currentVideoId.current = videoState.videoId
       isInternalAction.current = true
-      player.loadVideoById(videoState.videoId, videoState.currentTime)
+      // loadVideoById() auto-plays; cueVideoById() loads without playing. Pick
+      // based on the synced room state so a user joining a paused room does not
+      // start playback (the play/pause effect can't pause a video that hasn't
+      // reached the PLAYING state yet).
+      if (videoState.isPlaying) {
+        player.loadVideoById(videoState.videoId, videoState.currentTime)
+      } else {
+        player.cueVideoById(videoState.videoId, videoState.currentTime)
+      }
       setTimeout(() => {
         isInternalAction.current = false
       }, 500)
