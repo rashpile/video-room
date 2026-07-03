@@ -70,21 +70,24 @@ export function VideoPlayer({
     )
   }
 
-  if (!controlsLocked) {
-    return <>{player}</>
-  }
-
+  // Always render the player inside the same wrapper so toggling the lock only
+  // adds/removes the overlay shield. Changing the root element type (e.g. Fragment
+  // vs div) would force React to unmount and remount the player, which triggers a
+  // fresh loadVideoById() and auto-plays a paused video on lock/unlock.
+  //
   // When locked, overlay a transparent shield that blocks transport interactions
   // (play/pause/seek/rate) while still allowing the player to render. Volume is
   // adjusted via the per-user control outside this overlay.
   return (
     <div className="relative w-full h-full">
       {player}
-      <div
-        className="absolute inset-0 z-10 cursor-not-allowed"
-        aria-hidden="true"
-        title="Playback is locked by an admin"
-      />
+      {controlsLocked && (
+        <div
+          className="absolute inset-0 z-10 cursor-not-allowed"
+          aria-hidden="true"
+          title="Playback is locked by an admin"
+        />
+      )}
     </div>
   )
 }
